@@ -136,7 +136,7 @@ Las pantallas no cambian.
 
 ## Publicar en internet (GitHub Pages)
 
-La app se publica en **https://itvisitas.pollopepe.com.mx** desde el repositorio **público** `itvisitas`.
+La app se publica en **https://audiponch.github.io/itvisitas/** desde el repositorio **público** `itvisitas`.
 
 - Cada `git push` a `main` ejecuta `.github/workflows/publicar.yml`: pruebas → `npm run build:publico` → publicación.
 - **`datos/` no se sube** (está en `.gitignore`): sucursales, personal y respaldos se quedan solo en tu PC.

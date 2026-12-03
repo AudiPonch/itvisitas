@@ -45,6 +45,12 @@ export function Login({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
         reacciona('feliz', 2000);
         onEntrar(u);
       } else fallar('Correo o contraseña incorrectos, o el usuario está dado de baja.');
+    } catch (err) {
+      // Antes este caso no mostraba nada. Ejemplo: la página abierta con http:// en lugar de https://.
+      const seguro = globalThis.isSecureContext !== false && !!globalThis.crypto?.subtle;
+      fallar(seguro
+        ? `No se pudo iniciar sesión: ${err instanceof Error ? err.message : String(err)}`
+        : 'Abre la app con https:// (conexión segura); con http:// el navegador no permite revisar la contraseña.');
     } finally {
       setOcupado(false);
     }
