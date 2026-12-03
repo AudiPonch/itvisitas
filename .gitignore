@@ -1,0 +1,9 @@
+node_modules
+dist
+*.tsbuildinfo
+.env
+.env.*
+*.log
+
+# Datos privados: sucursales, personal y respaldos. Se quedan solo en tu PC (repositorio público).
+datos/
