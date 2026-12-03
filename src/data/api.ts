@@ -6,6 +6,7 @@ import type {
   AccionBitacora, CatalogosEditables, ChecklistItem, ElementoCatalogo, ListaFalla, Municipio, OpcionFalla, RegistroBitacora, Sucursal, Usuario, Visita,
 } from '../types';
 import { MockApi } from './mockApi';
+import { HttpApi } from './httpApi';
 import type { FilaImportable } from '../logic/importacion';
 
 export type NuevaVisita = Pick<
@@ -80,5 +81,9 @@ export interface Api {
   restaurarRespaldo(): Promise<boolean>;
 }
 
-export const api: Api = new MockApi();
-// export const api: Api = new HttpApi('https://api-visitas.ejemplo.com'); // ← futuro
+// Con VITE_API_URL (por ejemplo, en un archivo .env.local) la app usa la API real y SQL Server;
+// sin ella, los datos de prueba del navegador.
+const URL_API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '');
+
+export const api: Api = URL_API ? new HttpApi(URL_API) : new MockApi();
+export const usaBaseDeDatos = Boolean(URL_API);

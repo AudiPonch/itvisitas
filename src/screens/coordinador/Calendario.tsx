@@ -1,59 +1,97 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Chip } from '../../components/Chip';
 import { DatePicker } from '../../components/DatePicker';
 import { TimePicker } from '../../components/TimePicker';
 import { Modal } from '../../components/Modal';
 import { api } from '../../data/api';
-import { MARCAS, nombreDe, TIPOS_VISITA } from '../../data/catalogos';
+import { nombreDe, TIPOS_VISITA } from '../../data/catalogos';
 import { useDatos } from '../../data/DatosContext';
 import { fechaCorta, hora, HOY, numero } from '../../logic/formato';
 import { cancelar, duracionMin, promedio, reprogramar } from '../../logic/reglas';
-import type { EstadoVisita, Usuario, Visita } from '../../types';
+import type { EstadoVisita, Sucursal, Usuario, Visita } from '../../types';
 
 interface Props {
   usuario: Usuario;
   visitas: Visita[];
   onCambio: () => void;
+  /** Ingeniero ya elegido al venir de "Asignar caso" en Personal. */
+  ingenieroInicial?: number | null;
 }
 
-const ESTADOS: EstadoVisita[] = ['Programada', 'Reprogramada', 'En curso', 'Cerrada', 'Cancelada'];
+const PENDIENTES: EstadoVisita[] = ['Programada', 'Reprogramada', 'En curso'];
+
+/** Sucursal con buscador: se escribe el código o parte del nombre y se elige de la lista. */
+function BuscaSucursal({ valor, opciones, onCambio }: { valor: number; opciones: Sucursal[]; onCambio: (id: number) => void }) {
+  const etiqueta = (s: Sucursal) => `${s.codigo} · ${s.nombre}`;
+  const actual = opciones.find((s) => s.id === valor);
+  const [texto, setTexto] = useState(actual ? etiqueta(actual) : '');
+  return (
+    <>
+      <input
+        id="a-suc" list="lista-sucursales" autoComplete="off" placeholder="Código o nombre, ej. PP-001 o Chapalita"
+        value={texto}
+        onChange={(e) => {
+          const t = e.target.value;
+          setTexto(t);
+          const limpio = t.trim().toLowerCase();
+          const s = opciones.find((o) => etiqueta(o).toLowerCase() === limpio || o.codigo.toLowerCase() === limpio);
+          onCambio(s?.id ?? 0);
+          if (s) setTexto(etiqueta(s));
+        }}
+      />
+      <datalist id="lista-sucursales">
+        {opciones.map((s) => <option key={s.id} value={etiqueta(s)} />)}
+      </datalist>
+    </>
+  );
+}
+
 
 type Dialogo = { tipo: 'reprogramar' | 'cancelar'; visita: Visita } | null;
 
-/** Pantalla del coordinador: programar, editar, reprogramar y cancelar (CRUD). */
-export function Calendario({ usuario, visitas, onCambio }: Props) {
-  const { sucursalDe, usuarioDe, usuarios, ingenierosActivos, sucursalesActivas } = useDatos();
-  const formVacio = { sucursalId: sucursalesActivas[0]?.id ?? 0, ingenieroId: ingenierosActivos[0]?.id ?? 0, tipoVisitaId: 1, fechaProgramada: HOY, horaProgramada: '09:00' };
+/** Pantalla del coordinador: asignar casos, editar, reprogramar y cancelar. Las estadísticas por ingeniero están en Personal. */
+export function Calendario({ usuario, visitas, onCambio, ingenieroInicial }: Props) {
+  const { sucursalDe, usuarioDe, ingenierosActivos, sucursalesActivas } = useDatos();
+  const ingenieroElegido = ingenierosActivos.some((u) => u.id === ingenieroInicial) ? ingenieroInicial! : ingenierosActivos[0]?.id ?? 0;
+  const formVacio = { sucursalId: 0, ingenieroId: ingenieroElegido, tipoVisitaId: 1, fechaProgramada: HOY, horaProgramada: '09:00' };
   const [form, setForm] = useState(formVacio);
+  const [formClave, setFormClave] = useState(0); // reinicia el buscador de sucursal al limpiar el formulario
   const [editando, setEditando] = useState<Visita | null>(null);
   const [avisoFolio, setAvisoFolio] = useState('');
-  // Filtros combinables: se aplican todos a la vez, a la lista y a las estadísticas.
-  const filtrosVacios = { marcaId: 0, ingenieroId: 0, sucursal: '', estado: '' as EstadoVisita | '' };
-  const [filtros, setFiltros] = useState(filtrosVacios);
+  const [errorForm, setErrorForm] = useState('');
+  const [busca, setBusca] = useState('');
+  const [verTodos, setVerTodos] = useState(false);
   const [dialogo, setDialogo] = useState<Dialogo>(null);
   const [dlg, setDlg] = useState({ fecha: '', hora: '', motivo: '', error: '' });
 
-  const busca = filtros.sucursal.trim().toLowerCase();
-  const filtradas = visitas
-    .filter((v) => !filtros.marcaId || sucursalDe(v.sucursalId).marcaId === filtros.marcaId)
-    .filter((v) => !filtros.ingenieroId || v.ingenieroId === filtros.ingenieroId)
-    .filter((v) => { const s = sucursalDe(v.sucursalId); return !busca || `${v.folio} ${s.codigo} ${s.nombre}`.toLowerCase().includes(busca); })
-    .filter((v) => !filtros.estado || v.estado === filtros.estado);
-  const hayFiltros = JSON.stringify(filtros) !== JSON.stringify(filtrosVacios);
-  // Ingenieros que se pueden elegir: los activos y los que ya tienen visitas (aunque estén de baja).
-  const ingenierosFiltro = usuarios
-    .filter((u) => u.rol === 'Ingeniero' && (u.activo || visitas.some((v) => v.ingenieroId === u.id)))
-    .sort((a, b) => a.nombre.localeCompare(b.nombre));
+  // Al llegar desde Personal con un ingeniero elegido, el formulario ya lo trae.
+  useEffect(() => {
+    if (ingenieroInicial) {
+      setForm((f) => ({ ...f, ingenieroId: ingenieroInicial }));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [ingenieroInicial]);
 
-  const cerradas = filtradas.filter((v) => v.estado === 'Cerrada');
+  // Estadísticas generales (las de cada ingeniero están en Personal).
+  const cerradas = visitas.filter((v) => v.estado === 'Cerrada');
   const durs = cerradas.map(duracionMin).filter((d): d is number => d !== null);
   const encs = cerradas.flatMap((v) => (v.encuesta ? [promedio(v.encuesta.calificaciones)!] : []));
 
-  const lista = [...filtradas]
+  const q = busca.trim().toLowerCase();
+  const lista = visitas
+    .filter((v) => verTodos || PENDIENTES.includes(v.estado))
+    .filter((v) => {
+      if (!q) return true;
+      const s = sucursalDe(v.sucursalId);
+      return `${v.folio} ${s.codigo} ${s.nombre} ${usuarioDe(v.ingenieroId)?.nombre ?? ''}`.toLowerCase().includes(q);
+    })
     .sort((a, b) => (a.fechaProgramada + a.horaProgramada).localeCompare(b.fechaProgramada + b.horaProgramada));
 
   const guardar = async () => {
-    if (!form.fechaProgramada || !form.horaProgramada || !form.sucursalId || !form.ingenieroId) return;
+    if (!form.sucursalId) return setErrorForm('Elige la sucursal de la lista (escribe el código o parte del nombre).');
+    if (!form.ingenieroId) return setErrorForm('Elige al ingeniero.');
+    if (!form.fechaProgramada || !form.horaProgramada) return setErrorForm('Indica fecha y hora.');
+    setErrorForm('');
     const datos = { ...form };
     if (editando) {
       await api.guardarVisita({ ...editando, ...datos }, usuario.id, 'cambio', `${editando.folio} · editada: ${sucursalDe(datos.sucursalId).nombre}`);
@@ -61,9 +99,10 @@ export function Calendario({ usuario, visitas, onCambio }: Props) {
       setEditando(null);
     } else {
       const v = await api.crearVisita({ ...datos, coordinadorId: usuario.id }, usuario.id);
-      setAvisoFolio(`Visita programada con el folio ${v.folio}.`);
+      setAvisoFolio(`Caso ${v.folio} asignado a ${usuarioDe(datos.ingenieroId)?.nombre ?? 'el ingeniero'}.`);
     }
     setForm(formVacio);
+    setFormClave((k) => k + 1);
     onCambio();
   };
 
@@ -87,59 +126,20 @@ export function Calendario({ usuario, visitas, onCambio }: Props) {
 
   return (
     <>
-      <section className="card filtros-card">
-        <div className="row filtros">
-          <h2 className="grow">Filtros</h2>
-          {hayFiltros && <button className="sec sm" onClick={() => setFiltros(filtrosVacios)}>Quitar filtros</button>}
-        </div>
-        <div className="form filtros-grid">
-          <div>
-            <label htmlFor="f-ing">Ingeniero</label>
-            <select id="f-ing" value={filtros.ingenieroId} onChange={(e) => setFiltros({ ...filtros, ingenieroId: +e.target.value })}>
-              <option value={0}>Todos los ingenieros</option>
-              {ingenierosFiltro.map((u) => <option key={u.id} value={u.id}>{u.nombre}{u.activo ? '' : ' (baja)'}</option>)}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="f-suc">Sucursal o folio</label>
-            <input id="f-suc" placeholder="Ej. PP-001, Chapalita o F0000012" value={filtros.sucursal} onChange={(e) => setFiltros({ ...filtros, sucursal: e.target.value })} />
-          </div>
-          <div>
-            <label htmlFor="f-mar">Marca</label>
-            <select id="f-mar" value={filtros.marcaId} onChange={(e) => setFiltros({ ...filtros, marcaId: +e.target.value })}>
-              <option value={0}>Todas las marcas</option>
-              {MARCAS.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="f-est">Estado</label>
-            <select id="f-est" value={filtros.estado} onChange={(e) => setFiltros({ ...filtros, estado: e.target.value as EstadoVisita | '' })}>
-              <option value="">Todos los estados</option>
-              {ESTADOS.map((e) => <option key={e}>{e}</option>)}
-            </select>
-          </div>
-        </div>
-        <p className="mute resumen-filtro">
-          {hayFiltros ? `Estadísticas de ${filtradas.length} de ${visitas.length} visitas con los filtros elegidos.` : `Estadísticas de todas las visitas (${visitas.length}).`}
-        </p>
-      </section>
-
       <div className="kpis">
-        <div><strong>{filtradas.filter((v) => v.estado === 'Programada' || v.estado === 'Reprogramada').length}</strong><small>Por realizar</small></div>
-        <div><strong>{filtradas.filter((v) => v.estado === 'En curso').length}</strong><small>En curso</small></div>
+        <div><strong>{visitas.filter((v) => v.estado === 'Programada' || v.estado === 'Reprogramada').length}</strong><small>Por realizar</small></div>
+        <div><strong>{visitas.filter((v) => v.estado === 'En curso').length}</strong><small>En curso</small></div>
         <div><strong>{cerradas.length}</strong><small>Cerradas</small></div>
         <div><strong>{numero(promedio(durs))}</strong><small>Duración prom. (min)</small></div>
         <div><strong>{numero(promedio(encs))}</strong><small>Satisfacción prom. (1–5)</small></div>
       </div>
 
       <section className="card">
-        <h2>{editando ? `Editar visita ${editando.folio}` : 'Programar visita'}</h2>
+        <h2>{editando ? `Editar caso ${editando.folio}` : 'Asignar caso'}</h2>
         <div className="form">
-          <div>
+          <div className="ancho2">
             <label htmlFor="a-suc">Sucursal</label>
-            <select id="a-suc" value={form.sucursalId} onChange={(e) => setForm({ ...form, sucursalId: +e.target.value })}>
-              {sucursalesActivas.map((s) => <option key={s.id} value={s.id}>{s.codigo} · {s.nombre}</option>)}
-            </select>
+            <BuscaSucursal key={formClave} valor={form.sucursalId} opciones={editando && !sucursalesActivas.some((s) => s.id === editando.sucursalId) ? [...sucursalesActivas, sucursalDe(editando.sucursalId)] : sucursalesActivas} onCambio={(id) => { setForm({ ...form, sucursalId: id }); setErrorForm(''); }} />
           </div>
           <div>
             <label htmlFor="a-ing">Ingeniero</label>
@@ -167,23 +167,25 @@ export function Calendario({ usuario, visitas, onCambio }: Props) {
           </div>
         </div>
         <div className="row acciones">
-          <button className="pri" onClick={guardar}>{editando ? 'Guardar cambios' : 'Agregar'}</button>
-          {editando && <button className="sec" onClick={() => { setEditando(null); setForm(formVacio); }}>Cancelar edición</button>}
+          <button className="pri" onClick={guardar}>{editando ? 'Guardar cambios' : 'Asignar'}</button>
+          {editando && <button className="sec" onClick={() => { setEditando(null); setForm(formVacio); setFormClave((k) => k + 1); }}>Cancelar edición</button>}
         </div>
+        {errorForm && <p className="err" role="alert">{errorForm}</p>}
         {avisoFolio && <p className="okb" role="status">{avisoFolio}</p>}
       </section>
 
       <div className="row filtros">
-        <h2 className="grow">Visitas · {lista.length}</h2>
+        <h2 className="grow">{verTodos ? 'Todos los casos' : 'Casos pendientes'} · {lista.length}</h2>
+        <input className="buscar" aria-label="Buscar caso" placeholder="Buscar folio, sucursal o ingeniero" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <label className="ck inline"><input type="checkbox" checked={verTodos} onChange={(e) => setVerTodos(e.target.checked)} />Ver cerrados y cancelados</label>
       </div>
-      {lista.length === 0 && <p className="mute">No hay visitas con estos filtros.</p>}
 
       <table className="stack">
         <thead>
           <tr><th>Folio</th><th>Fecha</th><th>Sucursal</th><th>Ingeniero</th><th>Tipo</th><th>Estado</th><th>Inicio → fin</th><th>Acciones</th></tr>
         </thead>
         <tbody>
-          {lista.length === 0 && <tr><td colSpan={8} className="mute">Sin visitas con estos filtros.</td></tr>}
+          {lista.length === 0 && <tr><td colSpan={8} className="mute">Sin casos que coincidan.</td></tr>}
           {lista.map((v) => {
             const editable = v.estado === 'Programada' || v.estado === 'Reprogramada';
             const dur = duracionMin(v);
@@ -202,6 +204,7 @@ export function Calendario({ usuario, visitas, onCambio }: Props) {
                       <button className="sec sm" onClick={() => {
                         setEditando(v);
                         setForm({ sucursalId: v.sucursalId, ingenieroId: v.ingenieroId, tipoVisitaId: v.tipoVisitaId, fechaProgramada: v.fechaProgramada, horaProgramada: v.horaProgramada });
+                        setFormClave((k) => k + 1); setErrorForm(''); setAvisoFolio('');
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}>Editar</button>
                       <button className="sec sm" onClick={() => abrirDialogo('reprogramar', v)}>Reprogramar</button>

@@ -7,3 +7,10 @@ dist
 
 # Datos privados: sucursales, personal y respaldos. Se quedan solo en tu PC (repositorio público).
 datos/
+
+# API: entorno de Python y datos de conexión
+api/.venv/
+__pycache__/
+
+# Fotos de evidencia de las visitas (privadas)
+api/evidencias/

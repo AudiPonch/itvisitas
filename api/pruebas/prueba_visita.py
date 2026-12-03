@@ -1,0 +1,33 @@
+import sys, json, tempfile, pathlib, base64
+import os; sys.path.insert(0, os.path.join(os.path.dirname(__file__), "fake")); sys.path.insert(1, os.path.join(os.path.dirname(__file__), ".."))
+import repositorio as r, config
+config.CARPETA_EVIDENCIAS = pathlib.Path(tempfile.mkdtemp())
+fila = {"id": 6, "folio": "F0000006", "sucursal_id": 1, "ingeniero_id": 7, "coordinador_id": 1, "tipo_visita": "Correctivo",
+        "fecha": "2026-12-03", "hora": "09:00", "estado": "En curso", "motivo": None,
+        "hora_inicio": "2026-12-03T15:01:02Z", "hora_fin": None, "hs_inicio": "2026-12-03T09:01:03-06:00", "hs_fin": None,
+        "revisar_hora": False, "bloqueada": False, "observaciones": None,
+        "checklist": json.dumps([{"pasoId": 12, "paso": "Limpieza", "cumplido": True}]),
+        "fallas": json.dumps([{"problema": "Hardware", "opciones": ["CPU", "Monitor"], "causa": "Desgaste", "solucion": "x", "tiempoMin": 5}]),
+        "evidencias": None, "firmas": None, "encuesta": None, "sucursal_codigo": "PP-001", "sucursal_marca": "Pollo Pepe"}
+v = r._visita(fila, con_fotos=True)
+assert v["tipoVisitaId"] == 2 and v["checklist"] == {"12": True} and v["horaInicio"] == "2026-12-03T15:01:02Z" and "motivo" not in v
+assert v["fallas"][0]["opciones"] == ["CPU", "Monitor"]
+class Cur:
+    def __init__(s): s.sql = []
+    def execute(s, sql, *a):
+        s.sql.append((sql, a)); return s
+    def fetchall(s): return [(12, "Limpieza de equipos POS"), (13, "Prueba de red")]
+cur = Cur()
+png = "data:image/jpeg;base64," + base64.b64encode(b"jpg").decode()
+v["checklist"] = {"12": True, "13": False}
+v["evidencias"] = [{"id": 1, "momento": "antes", "imagen": png, "tomadaEn": "t"}, {"id": 2, "momento": "antes", "imagen": png, "tomadaEn": "t"},
+                   {"id": 3, "momento": "despues", "imagen": "", "ruta": "PP/PP-001/2026/12/2026-12-03_F0000006/despues_01.jpg", "tomadaEn": "t"}]
+r.guardar_visita(cur, v, fila)
+sql, args = cur.sql[-1]
+assert "UPDATE itvisitas.Visita" in sql and args[-1] == 6
+chk, fallas, evid = json.loads(args[14]), json.loads(args[15]), json.loads(args[16])
+assert chk == [{"pasoId": 12, "paso": "Limpieza de equipos POS", "cumplido": True}, {"pasoId": 13, "paso": "Prueba de red", "cumplido": False}], chk
+assert [e["ruta"] for e in evid] == ["PP/PP-001/2026/12/2026-12-03_F0000006/antes_01.jpg", "PP/PP-001/2026/12/2026-12-03_F0000006/antes_02.jpg", "PP/PP-001/2026/12/2026-12-03_F0000006/despues_01.jpg"], evid
+assert all("imagen" not in e for e in evid)  # la foto no va a la base, solo su ruta
+assert args[2] == "Correctivo" and args[7] == "2026-12-03T15:01:02Z" and args[6] is None
+print("conversión de visitas ok")

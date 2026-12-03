@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Cargando } from './components/Cargando';
 import { Modal } from './components/Modal';
-import { api } from './data/api';
+import { api, usaBaseDeDatos } from './data/api';
 import { DatosProvider } from './data/DatosContext';
 import { Catalogos } from './screens/admin/Catalogos';
 import { Personal } from './screens/admin/Personal';
@@ -19,7 +19,7 @@ type Pestana = 'visitas' | 'calendario' | 'personal' | 'sucursales' | 'catalogos
 /** Qué pestañas ve cada rol. */
 const PESTANAS: Record<Rol, [Pestana, string][]> = {
   Administrador: [['calendario', 'Calendario'], ['personal', 'Personal'], ['sucursales', 'Sucursales'], ['catalogos', 'Catálogos'], ['bitacora', 'Bitácora']],
-  Coordinador: [['calendario', 'Calendario'], ['bitacora', 'Bitácora']],
+  Coordinador: [['calendario', 'Calendario'], ['personal', 'Ingenieros'], ['bitacora', 'Bitácora']],
   Ingeniero: [['visitas', 'Mis visitas']],
   'Gerente de sucursal': [],
   Lectura: [['calendario', 'Calendario']],
@@ -39,6 +39,8 @@ export default function App() {
   const [miContrasena, setMiContrasena] = useState(false);
   const [avisoGlobal, setAvisoGlobal] = useState('');
   const [splashListo, setSplashListo] = useState(false);
+  const [errorCarga, setErrorCarga] = useState('');
+  const [asignarA, setAsignarA] = useState<number | null>(null); // ingeniero elegido desde Personal
 
   const recargar = useCallback(() => setVersion((v) => v + 1), []);
   useEffect(() => {
@@ -49,8 +51,9 @@ export default function App() {
       setSucursales(s);
       setMunicipios(m);
       setCatalogos(c);
+      setErrorCarga('');
       setCargado(true);
-    });
+    }).catch((e: unknown) => setErrorCarga(e instanceof Error ? e.message : 'No se pudieron cargar los datos.'));
   }, [version, usuario]);
 
   // Bienvenida: Pepe se queda al menos 1.6 s aunque los datos carguen antes.
@@ -92,6 +95,21 @@ export default function App() {
     );
   }
 
+  if (errorCarga && !cargado) {
+    return (
+      <main className="login">
+        <div className="card login-card">
+          <h2>No se pudieron cargar los datos</h2>
+          <p className="err" role="alert">{errorCarga}</p>
+          <div className="row acciones">
+            <button className="pri" onClick={() => { setErrorCarga(''); recargar(); }}>Reintentar</button>
+            <button className="sec" onClick={() => { setErrorCarga(''); salir(); }}>Salir</button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   if (!cargado || !splashListo) {
     return (
       <main className="splash">
@@ -114,7 +132,7 @@ export default function App() {
         </div>
         <nav role="tablist">
           {pestanas.map(([id, texto]) => (
-            <button key={id} role="tab" aria-selected={pestana === id} onClick={() => { setPestana(id); setAbierta(null); }}>
+            <button key={id} role="tab" aria-selected={pestana === id} onClick={() => { setPestana(id); setAbierta(null); setAsignarA(null); }}>
               {texto}
             </button>
           ))}
@@ -131,8 +149,8 @@ export default function App() {
             ) : (
               <DetalleVisita key={abierta} visitaId={abierta} usuario={usuario} onVolver={() => { setAbierta(null); recargar(); }} onCambio={recargar} />
             ))}
-            {pestana === 'calendario' && <Calendario usuario={usuario} visitas={visitas} onCambio={recargar} />}
-            {pestana === 'personal' && <Personal />}
+            {pestana === 'calendario' && <Calendario key={asignarA ?? 0} usuario={usuario} visitas={visitas} onCambio={recargar} ingenieroInicial={asignarA} />}
+            {pestana === 'personal' && <Personal visitas={visitas} soloLectura={usuario.rol !== 'Administrador'} onAsignar={(id) => { setAsignarA(id); setPestana('calendario'); }} />}
             {pestana === 'sucursales' && <Sucursales />}
             {pestana === 'catalogos' && <Catalogos />}
             {pestana === 'bitacora' && (
@@ -149,7 +167,7 @@ export default function App() {
           onCancelar={() => setMiContrasena(false)}
         />
       </Modal>
-      <footer className="pie">Versión 0.10 · {import.meta.env.MODE === 'publico' ? 'demostración en línea: ' : ''}datos de prueba guardados solo en este navegador</footer>
+      <footer className="pie">Versión 0.11 · {usaBaseDeDatos ? 'datos guardados en SQL Server' : `${import.meta.env.MODE === 'publico' ? 'demostración en línea: ' : ''}datos de prueba guardados solo en este navegador`}</footer>
     </DatosProvider>
   );
 }

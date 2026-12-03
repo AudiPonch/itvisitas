@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from '../../data/api';
+import { api, usaBaseDeDatos } from '../../data/api';
 import { useDatos } from '../../data/DatosContext';
 import { fechaHora } from '../../logic/formato';
 import type { RegistroBitacora } from '../../types';
@@ -46,7 +46,7 @@ export function Bitacora({ version, onReiniciar, onRestaurar }: { version: numbe
           <div className="row acciones"><button className="pri" onClick={onRestaurar}>Recuperar datos anteriores</button></div>
         </section>
       )}
-      {confirmar ? (
+      {usaBaseDeDatos ? null : confirmar ? (
         <div className="err" role="alert">
           <p>Se borrarán las sucursales, el personal, las visitas y los catálogos que hayas capturado, y la app regresará a sus datos iniciales. Se guarda una copia para recuperarlos aquí mismo. ¿Continuar?</p>
           <div className="row acciones">
