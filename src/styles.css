@@ -315,3 +315,12 @@ tr.detalle-casos td { background: color-mix(in srgb, var(--amarillo) 6%, transpa
 .lista-casos { list-style: none; margin: 0 0 8px; padding: 0; }
 .lista-casos li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .lista-casos .folio { font-weight: 700; min-width: 76px; }
+
+/* Buscador de sucursal (misma apariencia que el calendario y el reloj) */
+.combo { position: relative; }
+.combo-lista { list-style: none; margin: 0; padding: 6px; right: 0; max-height: 320px; overflow-y: auto; }
+.combo-lista li { display: flex; gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: 10px; cursor: pointer; font-size: 15px; }
+.combo-lista li strong { min-width: 64px; font-variant-numeric: tabular-nums; }
+.combo-lista li.marcado { background: color-mix(in srgb, var(--amarillo) 22%, transparent); }
+.combo-lista li.elegido strong::after { content: ' ✓'; color: var(--rojo); }
+.combo-lista li.combo-vacio { cursor: default; font-size: 14px; }

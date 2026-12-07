@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { usePopover } from '../../components/usePopover';
 import { Chip } from '../../components/Chip';
 import { DatePicker } from '../../components/DatePicker';
 import { TimePicker } from '../../components/TimePicker';
@@ -20,32 +21,75 @@ interface Props {
 
 const PENDIENTES: EstadoVisita[] = ['Programada', 'Reprogramada', 'En curso'];
 
-/** Sucursal con buscador: se escribe el código o parte del nombre y se elige de la lista. */
+const sinAcentos = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Sucursal con buscador propio (mismo diseño que la app): se escribe el código o parte del nombre y se elige. */
 function BuscaSucursal({ valor, opciones, onCambio }: { valor: number; opciones: Sucursal[]; onCambio: (id: number) => void }) {
   const etiqueta = (s: Sucursal) => `${s.codigo} · ${s.nombre}`;
   const actual = opciones.find((s) => s.id === valor);
   const [texto, setTexto] = useState(actual ? etiqueta(actual) : '');
+  const [marcado, setMarcado] = useState(0);
+  const { abierto, setAbierto, ref } = usePopover();
+  const listaRef = useRef<HTMLUListElement>(null);
+
+  const q = sinAcentos(texto.trim());
+  const elegida = actual && texto === etiqueta(actual);
+  // Con una sucursal ya elegida se muestran todas; al escribir, solo las que coinciden.
+  const resultados = (q && !elegida ? opciones.filter((s) => sinAcentos(etiqueta(s)).includes(q)) : opciones).slice(0, 60);
+
+  const elegir = (s: Sucursal) => {
+    onCambio(s.id);
+    setTexto(etiqueta(s));
+    setAbierto(false);
+  };
+
+  useEffect(() => {
+    listaRef.current?.querySelector<HTMLElement>(`[data-i="${marcado}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [marcado]);
+
   return (
-    <>
+    <div className="combo" ref={ref}>
       <input
-        id="a-suc" list="lista-sucursales" autoComplete="off" placeholder="Código o nombre, ej. PP-001 o Chapalita"
+        id="a-suc" role="combobox" aria-expanded={abierto} aria-controls="lista-sucursales" aria-autocomplete="list" autoComplete="off"
+        placeholder="Código o nombre, ej. PP-001 o Chapalita"
         value={texto}
+        onFocus={() => setAbierto(true)}
+        onClick={() => setAbierto(true)}
         onChange={(e) => {
-          const t = e.target.value;
-          setTexto(t);
-          const limpio = t.trim().toLowerCase();
-          const s = opciones.find((o) => etiqueta(o).toLowerCase() === limpio || o.codigo.toLowerCase() === limpio);
-          onCambio(s?.id ?? 0);
-          if (s) setTexto(etiqueta(s));
+          setTexto(e.target.value);
+          setMarcado(0);
+          setAbierto(true);
+          if (actual) onCambio(0); // al cambiar el texto se debe volver a elegir
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setAbierto(true); setMarcado((m) => Math.min(m + 1, resultados.length - 1)); }
+          if (e.key === 'ArrowUp') { e.preventDefault(); setMarcado((m) => Math.max(m - 1, 0)); }
+          if (e.key === 'Enter' && abierto && resultados[marcado]) { e.preventDefault(); elegir(resultados[marcado]); }
+          if (e.key === 'Tab') setAbierto(false);
         }}
       />
-      <datalist id="lista-sucursales">
-        {opciones.map((s) => <option key={s.id} value={etiqueta(s)} />)}
-      </datalist>
-    </>
+      {abierto && (
+        <ul className="combo-lista popover" id="lista-sucursales" role="listbox" ref={listaRef}>
+          {resultados.length === 0 && <li className="mute combo-vacio">Ninguna sucursal coincide con “{texto}”.</li>}
+          {resultados.map((s, i) => (
+            <li
+              key={s.id} data-i={i} role="option" aria-selected={s.id === valor}
+              className={`${i === marcado ? 'marcado' : ''}${s.id === valor ? ' elegido' : ''}`}
+              onMouseEnter={() => setMarcado(i)}
+              onMouseDown={(e) => { e.preventDefault(); elegir(s); }}
+            >
+              <strong>{s.codigo}</strong>
+              <span>{s.nombre}</span>
+            </li>
+          ))}
+          {!elegida && q && opciones.filter((s) => sinAcentos(etiqueta(s)).includes(q)).length > 60 && (
+            <li className="mute combo-vacio">Sigue escribiendo para ver más…</li>
+          )}
+        </ul>
+      )}
+    </div>
   );
 }
-
 
 type Dialogo = { tipo: 'reprogramar' | 'cancelar'; visita: Visita } | null;
 

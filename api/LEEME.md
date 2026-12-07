@@ -3,13 +3,12 @@
 Conecta la app con SQL Server (base **Aloha**, esquema **itvisitas**). Por ahora corre en tu PC.
 
 ## 1. Instalar (una sola vez)
-Con Python **3.12** (no 3.13/3.14: pyodbc aún no tiene paquete listo para esas versiones):
+Requisitos: Python **3.12** (no 3.13/3.14: pyodbc aún no tiene paquete listo) y el driver ODBC:
 ```
-cd C:\TI\Proyectos\AppMovilTI\api
-py -3.12 -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
+winget install Python.Python.3.12
+winget install Microsoft.msodbcsql.18
 ```
+Después, doble clic en **`instalar.bat`** (crea `.venv` e instala las dependencias; si ya existía, la reinstala).
 
 ## 2. Configuración (`.env`)
 Copia `plantilla-conexion.txt` como `.env` y llena servidor, puerto, usuario y contraseña.
@@ -31,8 +30,16 @@ python respaldo.py C:\ruta\al\semilla.json
 ```
 Solo agrega o actualiza dentro de `itvisitas`; nunca borra. Las cuentas de prueba (@ejemplo.com) se omiten.
 
-## 5. Arrancar la API
-Doble clic en `iniciar_api.bat` (o `uvicorn main:app --host 127.0.0.1 --port 8000`).
+## 5. Arrancar la API (en segundo plano)
+| Archivo | Qué hace |
+|---|---|
+| `iniciar_api.bat` | Arranca la API sin ventana. Si ya está corriendo, no hace nada. |
+| `detener_api.bat` | La detiene. |
+| `inicio_automatico.bat` | (Como administrador) la arranca sola al encender el servidor. `inicio_automatico.bat quitar` lo desactiva. |
+
+Todo lo que pasa queda en `logs\api.log`. Si algo falla y quieres verlo en pantalla:
+`.venv\Scripts\python servicio.py --ventana` (se detiene con Ctrl + C).
+
 Comprueba en el navegador: http://localhost:8000/api/salud → `{"ok": true, ...}`.
 Documentación de rutas: http://localhost:8000/api/docs
 
