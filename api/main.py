@@ -19,6 +19,19 @@ import seguridad as seg
 
 app = FastAPI(title="IT Visitas API", version="1.0", docs_url="/api/docs", redoc_url=None)
 
+
+# Va antes de CORS para que un error inesperado llegue a la página como mensaje (con permisos CORS)
+# y no como "sin conexión". El detalle completo queda en el registro (logs\api.log).
+@app.middleware("http")
+async def errores_inesperados(request: Request, call_next):
+    try:
+        return await call_next(request)
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        return JSONResponse(status_code=500, content={"detail": f"Error del servidor en {request.url.path}: {type(e).__name__}"})
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.ORIGENES,
