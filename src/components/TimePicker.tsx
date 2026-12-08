@@ -7,15 +7,21 @@ interface Props {
   desde?: number; // primera hora mostrada (default 6)
   hasta?: number; // última hora mostrada (default 23)
   pasoMin?: number; // intervalo en minutos (default 30)
+  minimo?: string; // HH:MM: las horas anteriores aparecen bloqueadas (por ejemplo, las que ya pasaron hoy)
 }
 
 /** Selector de hora en formato 24 h con el diseño de la app. */
-export function TimePicker({ id, valor, onCambio, desde = 6, hasta = 23, pasoMin = 30 }: Props) {
+export function TimePicker({ id, valor, onCambio, desde = 6, hasta = 23, pasoMin = 30, minimo }: Props) {
   const { abierto, setAbierto, ref } = usePopover();
   const horas: string[] = [];
   for (let m = desde * 60; m <= hasta * 60 + (60 - pasoMin); m += pasoMin) {
     horas.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
   }
+
+  // La hora ya guardada se respeta aunque haya pasado (por ejemplo, al editar otra cosa de la visita).
+  const bloqueada = (h: string) => Boolean(minimo) && h < minimo! && h !== valor;
+  const primeraLibre = horas.find((h) => !bloqueada(h));
+  const enfoque = horas.includes(valor) && !bloqueada(valor) ? valor : primeraLibre;
 
   return (
     <div className="picker" ref={ref}>
@@ -25,14 +31,17 @@ export function TimePicker({ id, valor, onCambio, desde = 6, hasta = 23, pasoMin
       </button>
       {abierto && (
         <div className="popover horas" role="dialog" aria-label="Elegir hora">
+          {!primeraLibre && <p className="horas-vacio">Ya no quedan horarios hoy: elige otra fecha.</p>}
           {horas.map((h) => (
             <button
               key={h}
               type="button"
               className={`hora-op${h === valor ? ' sel' : ''}`}
               aria-pressed={h === valor}
+              disabled={bloqueada(h)}
+              title={bloqueada(h) ? 'Esta hora ya pasó' : undefined}
               onClick={() => { onCambio(h); setAbierto(false); }}
-              ref={h === valor ? (el) => { if (el?.parentElement) el.parentElement.scrollTop = el.offsetTop - el.parentElement.clientHeight / 2; } : undefined}
+              ref={h === enfoque ? (el) => { if (el?.parentElement) el.parentElement.scrollTop = el.offsetTop - el.parentElement.clientHeight / 2; } : undefined}
             >
               {h}
             </button>

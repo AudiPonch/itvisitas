@@ -96,4 +96,10 @@ describe('reprogramar', () => {
   it('exige motivo', () => {
     expect(reprogramar(base(), '2026-12-05', '10:00', '  ').ok).toBe(false);
   });
+  it('no permite una fecha y hora que ya pasaron', () => {
+    const ahora = new Date(2026, 11, 8, 16, 21);
+    const r = reprogramar(base(), '2026-12-08', '16:00', 'Cliente cerrado', ahora);
+    expect(r.ok).toBe(false);
+    expect(reprogramar(base(), '2026-12-08', '16:30', 'Cliente cerrado', ahora).ok).toBe(true);
+  });
 });

@@ -7,7 +7,7 @@ import { Modal } from '../../components/Modal';
 import { api } from '../../data/api';
 import { nombreDe, TIPOS_VISITA } from '../../data/catalogos';
 import { useDatos } from '../../data/DatosContext';
-import { fechaCorta, hora, HOY, numero } from '../../logic/formato';
+import { fechaCorta, fechaLocal, hora, horaMinima, numero, siguienteHorario, yaPaso } from '../../logic/formato';
 import { cancelar, duracionMin, promedio, reprogramar } from '../../logic/reglas';
 import type { EstadoVisita, Sucursal, Usuario, Visita } from '../../types';
 
@@ -93,11 +93,25 @@ function BuscaSucursal({ valor, opciones, onCambio }: { valor: number; opciones:
 
 type Dialogo = { tipo: 'reprogramar' | 'cancelar'; visita: Visita } | null;
 
+/** Horario inicial al asignar: hoy a las 09:00 o, si ya pasó, el siguiente horario libre. */
+function horarioInicial() {
+  const hoy = fechaLocal();
+  return yaPaso(hoy, '09:00') ? siguienteHorario() : { fecha: hoy, hora: '09:00' };
+}
+
+/** Al cambiar la fecha: si es hoy y la hora elegida ya pasó, se recorre al siguiente horario libre. */
+function ajustarHora(fecha: string, horaActual: string) {
+  if (!yaPaso(fecha, horaActual)) return horaActual;
+  const s = siguienteHorario();
+  return s.fecha === fecha ? s.hora : horaActual;
+}
+
 /** Pantalla del coordinador: asignar casos, editar, reprogramar y cancelar. Las estadísticas por ingeniero están en Personal. */
 export function Calendario({ usuario, visitas, onCambio, ingenieroInicial }: Props) {
   const { sucursalDe, usuarioDe, ingenierosActivos, sucursalesActivas } = useDatos();
   const ingenieroElegido = ingenierosActivos.some((u) => u.id === ingenieroInicial) ? ingenieroInicial! : ingenierosActivos[0]?.id ?? 0;
-  const formVacio = { sucursalId: 0, ingenieroId: ingenieroElegido, tipoVisitaId: 1, fechaProgramada: HOY, horaProgramada: '09:00' };
+  const inicial = horarioInicial();
+  const formVacio = { sucursalId: 0, ingenieroId: ingenieroElegido, tipoVisitaId: 1, fechaProgramada: inicial.fecha, horaProgramada: inicial.hora };
   const [form, setForm] = useState(formVacio);
   const [formClave, setFormClave] = useState(0); // reinicia el buscador de sucursal al limpiar el formulario
   const [editando, setEditando] = useState<Visita | null>(null);
@@ -135,6 +149,10 @@ export function Calendario({ usuario, visitas, onCambio, ingenieroInicial }: Pro
     if (!form.sucursalId) return setErrorForm('Elige la sucursal de la lista (escribe el código o parte del nombre).');
     if (!form.ingenieroId) return setErrorForm('Elige al ingeniero.');
     if (!form.fechaProgramada || !form.horaProgramada) return setErrorForm('Indica fecha y hora.');
+    const cambioHorario = !editando || editando.fechaProgramada !== form.fechaProgramada || editando.horaProgramada !== form.horaProgramada;
+    if (cambioHorario && yaPaso(form.fechaProgramada, form.horaProgramada)) {
+      return setErrorForm('Esa fecha y hora ya pasaron: elige un horario posterior.');
+    }
     setErrorForm('');
     const datos = { ...form };
     if (editando) {
@@ -151,7 +169,7 @@ export function Calendario({ usuario, visitas, onCambio, ingenieroInicial }: Pro
   };
 
   const abrirDialogo = (tipo: 'reprogramar' | 'cancelar', visita: Visita) => {
-    setDlg({ fecha: visita.fechaProgramada, hora: visita.horaProgramada, motivo: '', error: '' });
+    setDlg({ fecha: visita.fechaProgramada, hora: ajustarHora(visita.fechaProgramada, visita.horaProgramada), motivo: '', error: '' });
     setDialogo({ tipo, visita });
   };
 
@@ -199,11 +217,12 @@ export function Calendario({ usuario, visitas, onCambio, ingenieroInicial }: Pro
           </div>
           <div>
             <label htmlFor="a-fec">Fecha</label>
-            <DatePicker id="a-fec" valor={form.fechaProgramada} minimo={editando ? undefined : HOY} onCambio={(f) => setForm({ ...form, fechaProgramada: f })} />
+            <DatePicker id="a-fec" valor={form.fechaProgramada} minimo={editando ? undefined : fechaLocal()}
+              onCambio={(f) => setForm({ ...form, fechaProgramada: f, horaProgramada: ajustarHora(f, form.horaProgramada) })} />
           </div>
           <div>
             <label htmlFor="a-hor">Hora</label>
-            <TimePicker id="a-hor" valor={form.horaProgramada} onCambio={(h) => setForm({ ...form, horaProgramada: h })} />
+            <TimePicker id="a-hor" valor={form.horaProgramada} minimo={horaMinima(form.fechaProgramada)} onCambio={(h) => setForm({ ...form, horaProgramada: h })} />
           </div>
           <div>
             <span className="lbl">Folio</span>
@@ -270,11 +289,11 @@ export function Calendario({ usuario, visitas, onCambio, ingenieroInicial }: Pro
           <div className="row">
             <div className="grow">
               <label htmlFor="d-fec">Nueva fecha</label>
-              <DatePicker id="d-fec" valor={dlg.fecha} minimo={HOY} onCambio={(f) => setDlg({ ...dlg, fecha: f })} />
+              <DatePicker id="d-fec" valor={dlg.fecha} minimo={fechaLocal()} onCambio={(f) => setDlg({ ...dlg, fecha: f, hora: ajustarHora(f, dlg.hora) })} />
             </div>
             <div className="grow">
               <label htmlFor="d-hor">Nueva hora</label>
-              <TimePicker id="d-hor" valor={dlg.hora} onCambio={(h) => setDlg({ ...dlg, hora: h })} />
+              <TimePicker id="d-hor" valor={dlg.hora} minimo={horaMinima(dlg.fecha)} onCambio={(h) => setDlg({ ...dlg, hora: h })} />
             </div>
           </div>
         )}

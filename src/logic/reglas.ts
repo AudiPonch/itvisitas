@@ -2,6 +2,7 @@
 // para que la corrida de escritorio y las pruebas automáticas las revisen igual.
 // Cada "paso N" corresponde a la tabla de traza del documento técnico.
 import type { ChecklistItem, EstadoVisita, Resultado, Visita } from '../types';
+import { yaPaso } from './formato';
 
 const INICIABLES: EstadoVisita[] = ['Programada', 'Reprogramada'];
 
@@ -73,11 +74,12 @@ export function duracionMin(visita: Visita): number | null {
   return Math.round((Date.parse(visita.horaFin) - Date.parse(visita.horaInicio)) / 60000);
 }
 
-/** Reprogramar exige motivo y solo aplica a visitas no iniciadas. */
-export function reprogramar(visita: Visita, fecha: string, hora: string, motivo: string): Resultado<Visita> {
+/** Reprogramar exige motivo, una fecha y hora que no hayan pasado, y solo aplica a visitas no iniciadas. */
+export function reprogramar(visita: Visita, fecha: string, hora: string, motivo: string, ahora = new Date()): Resultado<Visita> {
   if (!INICIABLES.includes(visita.estado)) return { ok: false, error: 'Solo se reprograman visitas no iniciadas' };
   if (!motivo.trim()) return { ok: false, error: 'El motivo es obligatorio' };
   if (!fecha || !hora) return { ok: false, error: 'Indica nueva fecha y hora' };
+  if (yaPaso(fecha, hora, ahora)) return { ok: false, error: 'Esa fecha y hora ya pasaron: elige un horario posterior' };
   return { ok: true, valor: { ...visita, fechaProgramada: fecha, horaProgramada: hora, motivo: motivo.trim(), estado: 'Reprogramada' } };
 }
 
