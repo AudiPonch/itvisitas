@@ -14,9 +14,11 @@
   [headers.values]
     Cache-Control = "no-cache"
 
+# Nadie puede mostrar la app dentro de otro sitio (evita engaños tipo "clickjacking"),
+# salvo el panel de Netlify, para que funcione su vista previa.
 [[headers]]
   for = "/*"
   [headers.values]
-    X-Frame-Options = "DENY"
+    Content-Security-Policy = "frame-ancestors 'self' https://app.netlify.com"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
