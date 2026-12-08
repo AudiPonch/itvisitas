@@ -56,7 +56,7 @@ def main() -> None:
     si = ("si", "sí", "yes", "true", "1")
     confiar = "yes" if env.get("DB_CONFIAR_CERTIFICADO", "si").lower() in si else "no"
     cifrar = "yes" if env.get("DB_CIFRAR", "no").lower() in si else "no"
-    # Solo el nombre del servidor: el puerto va aparte (evita "servidor,12433,12433").
+    # Solo el nombre del servidor: el puerto va aparte (evita "servidor,puerto,puerto").
     servidor = env["DB_SERVIDOR"].split(",")[0].strip()
     cadena = (
         f"DRIVER={{{driver}}};SERVER={servidor},{env['DB_PUERTO']};DATABASE={env['DB_BASE']};"
