@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../../data/api';
+import { api, usaBaseDeDatos } from '../../data/api';
 import { ESTADOS_MX, etiquetaMunicipio, MARCAS, nombreDe, prefijoDe } from '../../data/catalogos';
 import { useDatos } from '../../data/DatosContext';
 import {
@@ -116,10 +116,17 @@ export function Sucursales() {
 
   const cargarRespaldo = async () => {
     if (!porCargar) return;
-    const r = await api.cargarRespaldo(porCargar, yo.id);
-    setPorCargar(null);
-    setAviso(`Respaldo cargado: ${r.sucursales} sucursales, ${r.municipios} municipios y ${r.personas} personas nuevas. Lo que había antes quedó guardado y se recupera desde Bitácora.`);
-    recargar();
+    try {
+      const r = await api.cargarRespaldo(porCargar, yo.id);
+      setPorCargar(null);
+      setAviso(usaBaseDeDatos
+        ? `Respaldo cargado: ${r.sucursales} sucursales, ${r.municipios} municipios y ${r.personas} personas nuevas.${r.personas ? ' Asigna a cada persona nueva una contraseña temporal desde Personal.' : ''}`
+        : `Respaldo cargado: ${r.sucursales} sucursales, ${r.municipios} municipios y ${r.personas} personas nuevas. Lo que había antes quedó guardado y se recupera desde Bitácora.`);
+      recargar();
+    } catch (e) {
+      setPorCargar(null);
+      setErrorCarga(e instanceof Error ? e.message : 'No se pudo cargar el respaldo.');
+    }
   };
 
   const q = busca.trim().toLowerCase();
@@ -153,7 +160,9 @@ export function Sucursales() {
             <p>
               Respaldo del {new Date(porCargar.exportadoEn).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}: {porCargar.sucursales.length} sucursales,
               {' '}{porCargar.municipios.length} municipios y {porCargar.usuarios?.length ?? 0} personas.
-              Reemplazará las sucursales, municipios y catálogos de este navegador; el personal que no exista se agrega. ¿Continuar?
+              {usaBaseDeDatos
+                ? 'Se agregan o actualizan (por código y nombre) sucursales, municipios y catálogos; no se borra nada. El personal que no exista se agrega y luego le asignas una contraseña temporal. ¿Continuar?'
+                : 'Reemplazará las sucursales, municipios y catálogos de este navegador; el personal que no exista se agrega. ¿Continuar?'}
             </p>
             <div className="row acciones">
               <button className="pri" onClick={cargarRespaldo}>Sí, cargar</button>

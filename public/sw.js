@@ -3,7 +3,7 @@
 //   Si no hay señal, se usa la copia guardada.
 // - Los archivos de assets/ llevan su versión en el nombre, por eso se sirven desde la caché.
 // En la versión con backend se agregará la cola de sincronización.
-const CACHE = 'visitas-v0.10';
+const CACHE = 'visitas-v1.0';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html'])));

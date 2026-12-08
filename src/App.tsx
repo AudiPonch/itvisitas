@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Cargando } from './components/Cargando';
 import { Modal } from './components/Modal';
-import { api, usaBaseDeDatos } from './data/api';
+import { api, origenDatos } from './data/api';
 import { DatosProvider } from './data/DatosContext';
 import { Catalogos } from './screens/admin/Catalogos';
 import { Personal } from './screens/admin/Personal';
@@ -76,7 +76,7 @@ export default function App() {
     );
   }
 
-  const salir = () => { setUsuario(null); setAbierta(null); setCargado(false); setAvisoGlobal(''); };
+  const salir = () => { void api.cerrarSesion?.(); setUsuario(null); setAbierta(null); setCargado(false); setAvisoGlobal(''); };
 
   // Primer acceso con contraseña temporal: no entra a la app hasta crear la suya.
   if (usuario.debeCambiarContrasena) {
@@ -167,7 +167,7 @@ export default function App() {
           onCancelar={() => setMiContrasena(false)}
         />
       </Modal>
-      <footer className="pie">Versión 0.11 · {usaBaseDeDatos ? 'datos guardados en SQL Server' : `${import.meta.env.MODE === 'publico' ? 'demostración en línea: ' : ''}datos de prueba guardados solo en este navegador`}</footer>
+      <footer className="pie">Versión 1.0 · {origenDatos ? `datos guardados en ${origenDatos}` : `${import.meta.env.MODE === 'publico' ? 'demostración en línea: ' : ''}datos de prueba guardados solo en este navegador`}</footer>
     </DatosProvider>
   );
 }

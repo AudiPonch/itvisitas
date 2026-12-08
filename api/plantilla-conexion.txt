@@ -14,3 +14,9 @@ DB_CONTRASENA=
 # Si el proveedor exige cifrado, cambia DB_CIFRAR a si.
 DB_CONFIAR_CERTIFICADO=si
 DB_CIFRAR=no
+
+# Fotos de evidencia en Google Drive (opcional). Si se dejan vacías, las fotos se guardan en el servidor.
+# Llave JSON de la cuenta de servicio (guárdala en api\credenciales, que no se sube a GitHub)
+API_DRIVE_CREDENCIALES=
+# ID de la carpeta de la unidad compartida (lo que va después de /folders/ en la dirección de Drive)
+API_DRIVE_CARPETA=

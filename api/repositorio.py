@@ -14,6 +14,7 @@ from pathlib import Path
 import pyodbc
 
 import config
+import drive
 
 pyodbc.pooling = True
 _CADENA = config.cadena_conexion(pyodbc)
@@ -404,11 +405,24 @@ def listar_bitacora(cur, limite: int = 500) -> list[dict]:
 
 
 # ============================== Fotos de evidencia ==============================
-# Carpeta: MARCA/CODIGO/AAAA/MM/AAAA-MM-DD_FOLIO/antes_01.jpg  (la misma estructura que tendrá Drive)
+# Ruta: MARCA/CODIGO/AAAA/MM/AAAA-MM-DD_FOLIO/antes_01.jpg  (igual en el servidor y en Drive)
 _SEGURO = re.compile(r"[^A-Za-z0-9_-]")
 
 
+def _existe_foto(rel: Path) -> bool:
+    if (config.CARPETA_EVIDENCIAS / rel).exists():
+        return True
+    if drive.ACTIVO:
+        try:
+            return drive.existe(rel.as_posix())
+        except Exception as e:  # noqa: BLE001 - sin Drive, se decide solo con el disco
+            print(f"Drive: no se pudo revisar {rel.as_posix()}: {e}", flush=True)
+    return False
+
+
 def guardar_foto(marca: str, codigo: str, fecha: str, folio: str, momento: str, num: str, data_url: str) -> str:
+    """Guarda la foto en el servidor y, si Drive está activo, la sube y borra la copia local.
+    Si Drive falla, la foto se queda en el servidor y se sube después (drive.subir_pendientes)."""
     prefijo = PREFIJOS.get(MARCA_ID.get(marca, 0), "XX")
     cabecera, _, b64 = data_url.partition(",")
     ext = "png" if "png" in cabecera else "jpg"
@@ -417,23 +431,38 @@ def guardar_foto(marca: str, codigo: str, fecha: str, folio: str, momento: str, 
     base = f"{_SEGURO.sub('', momento)}_{num}"
     rel = carpeta / f"{base}.{ext}"
     n = 1
-    while (config.CARPETA_EVIDENCIAS / rel).exists():  # nunca sobrescribe una foto
+    while _existe_foto(rel):  # nunca sobrescribe una foto
         n += 1
         rel = carpeta / f"{base}-{n}.{ext}"
+    datos = base64.b64decode(b64)
     destino = config.CARPETA_EVIDENCIAS / rel
     destino.parent.mkdir(parents=True, exist_ok=True)
-    destino.write_bytes(base64.b64decode(b64))
+    destino.write_bytes(datos)
+    if drive.ACTIVO:
+        try:
+            drive.subir(rel.as_posix(), datos)
+            destino.unlink()
+        except Exception as e:  # noqa: BLE001
+            print(f"Drive: {rel.as_posix()} queda en el servidor para subirla después: {e}", flush=True)
     return rel.as_posix()
 
 
 def leer_foto(ruta: str | None) -> str | None:
-    if not ruta:
+    if not ruta or ".." in Path(ruta).parts:
         return None
+    tipo = "image/png" if ruta.endswith(".png") else "image/jpeg"
     archivo = (config.CARPETA_EVIDENCIAS / ruta).resolve()
-    if config.CARPETA_EVIDENCIAS.resolve() not in archivo.parents or not archivo.exists():
-        return None
-    tipo = "image/png" if archivo.suffix == ".png" else "image/jpeg"
-    return f"data:{tipo};base64," + base64.b64encode(archivo.read_bytes()).decode()
+    if config.CARPETA_EVIDENCIAS.resolve() in archivo.parents and archivo.exists():
+        datos = archivo.read_bytes()
+    elif drive.ACTIVO:
+        try:
+            datos = drive.descargar(ruta)
+        except Exception as e:  # noqa: BLE001
+            print(f"Drive: no se pudo leer {ruta}: {e}", flush=True)
+            datos = None
+    else:
+        datos = None
+    return f"data:{tipo};base64," + base64.b64encode(datos).decode() if datos else None
 
 
 def hora_servidor(cur) -> str:

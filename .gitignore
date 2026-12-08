@@ -15,3 +15,5 @@ __pycache__/
 # Fotos de evidencia de las visitas (privadas)
 api/evidencias/
 api/logs/
+api/credenciales/
+api/*.json

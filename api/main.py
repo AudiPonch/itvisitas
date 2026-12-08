@@ -6,6 +6,7 @@ Arrancar (dentro de la carpeta api, con el entorno activado):
 """
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -13,11 +14,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 import config
+import drive
 import repositorio as r
 import respaldo
 import seguridad as seg
 
-app = FastAPI(title="IT Visitas API", version="1.0", docs_url="/api/docs", redoc_url=None)
+@asynccontextmanager
+async def ciclo_de_vida(_: FastAPI):
+    # Sube a Drive las fotos que estén en el servidor (al arrancar y cada 10 minutos).
+    drive.iniciar_sincronizacion()
+    yield
+
+
+app = FastAPI(title="IT Visitas API", version="1.0", docs_url="/api/docs", redoc_url=None, lifespan=ciclo_de_vida)
 
 
 # Va antes de CORS para que un error inesperado llegue a la página como mensaje (con permisos CORS)
@@ -78,7 +87,7 @@ GESTION = solo("Administrador", "Coordinador")
 @app.get("/api/salud")
 def salud():
     with r.conexion() as cur:
-        return {"ok": True, "hora": r.hora_servidor(cur)}
+        return {"ok": True, "hora": r.hora_servidor(cur), "fotos": "Google Drive" if drive.ACTIVO else "servidor"}
 
 
 @app.get("/api/hora")

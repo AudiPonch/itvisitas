@@ -51,8 +51,20 @@ VITE_API_URL=http://localhost:8000
 y arranca la app con `npm run dev`. El pie de página dirá **"datos guardados en SQL Server"**.
 Sin ese archivo, la app sigue usando los datos de prueba del navegador.
 
+## 7. Fotos en Google Drive (opcional)
+Las fotos se guardan en Drive con la misma estructura de carpetas: `PP/PP001/2026/12/2026-12-08_F0000001/antes_01.jpg`.
+1. En Google Cloud crea una **cuenta de servicio**, activa la **Google Drive API** y descarga su llave JSON.
+2. Guarda la llave en `api\credenciales\drive.json` (esa carpeta no se sube a GitHub).
+3. En la unidad compartida, agrega el correo de la cuenta de servicio como **Administrador de contenido**.
+4. En `.env`: `API_DRIVE_CREDENCIALES=` (ruta de la llave) y `API_DRIVE_CARPETA=` (ID de la carpeta).
+5. `pip install -r requirements.txt`, luego `.venv\Scripts\python probar_drive.py` y reinicia la API.
+
+Si Drive falla, la foto se queda en `evidencias` y la API la sube sola (al arrancar y cada 10 minutos).
+`/api/salud` indica dónde se guardan las fotos.
+
 ## Pruebas automáticas (no necesitan la base)
 ```
 python pruebas\prueba_api.py
 python pruebas\prueba_visita.py
+python pruebas\prueba_drive.py
 ```

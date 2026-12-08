@@ -1,12 +1,13 @@
-// Contrato entre las pantallas y los datos.
-// Hoy lo cumple MockApi (datos de prueba en el navegador).
-// Cuando exista el backend en Python (FastAPI + SQL Server) se crea HttpApi
-// con estos mismos métodos y se cambia UNA línea al final de este archivo.
+// Contrato entre las pantallas y los datos. Lo cumplen tres versiones:
+//   SupabaseApi → Supabase (base de datos, inicio de sesión y fotos en la nube). Producción.
+//   HttpApi     → API en Python + SQL Server (versión anterior).
+//   MockApi     → datos de prueba guardados en el navegador.
 import type {
   AccionBitacora, CatalogosEditables, ChecklistItem, ElementoCatalogo, ListaFalla, Municipio, OpcionFalla, RegistroBitacora, Sucursal, Usuario, Visita,
 } from '../types';
 import { MockApi } from './mockApi';
 import { HttpApi } from './httpApi';
+import { SupabaseApi } from './supabaseApi';
 import type { FilaImportable } from '../logic/importacion';
 
 export type NuevaVisita = Pick<
@@ -20,6 +21,8 @@ export interface Api {
   // --- Acceso ---
   /** Devuelve el usuario si el correo y la contraseña son correctos y está activo. */
   iniciarSesion(correo: string, contrasena: string): Promise<Usuario | null>;
+  /** Cierra la sesión en el servidor (si aplica). */
+  cerrarSesion?(): Promise<void>;
   /** El usuario cambia su propia contraseña. Devuelve false si la actual no es correcta. */
   cambiarContrasena(usuarioId: number, actual: string, nueva: string): Promise<boolean>;
 
@@ -81,9 +84,17 @@ export interface Api {
   restaurarRespaldo(): Promise<boolean>;
 }
 
-// Con VITE_API_URL (por ejemplo, en un archivo .env.local) la app usa la API real y SQL Server;
-// sin ella, los datos de prueba del navegador.
-const URL_API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '');
+// Con VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY la app usa Supabase.
+// Con VITE_API_URL, la API en Python (SQL Server). Sin ninguna, los datos de prueba del navegador.
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim().replace(/\/$/, '');
+const SUPABASE_LLAVE = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
+const URL_API = (import.meta.env.VITE_API_URL as string | undefined)?.trim().replace(/\/$/, '');
 
-export const api: Api = URL_API ? new HttpApi(URL_API) : new MockApi();
-export const usaBaseDeDatos = Boolean(URL_API);
+export const origenDatos: 'Supabase' | 'SQL Server' | null =
+  SUPABASE_URL && SUPABASE_LLAVE ? 'Supabase' : URL_API ? 'SQL Server' : null;
+
+export const api: Api =
+  origenDatos === 'Supabase' ? new SupabaseApi(SUPABASE_URL!, SUPABASE_LLAVE!)
+    : origenDatos === 'SQL Server' ? new HttpApi(URL_API!)
+      : new MockApi();
+export const usaBaseDeDatos = origenDatos !== null;
