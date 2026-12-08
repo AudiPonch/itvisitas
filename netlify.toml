@@ -1,0 +1,22 @@
+# Publicación en Netlify. Cada push a "main" corre las pruebas, compila la versión pública
+# (sin datos/ privados) y la publica. Las llaves de Supabase se configuran en Netlify:
+# Site configuration → Environment variables → VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.
+[build]
+  command = "npm test && npm run build:publico"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# El service worker siempre se revisa de nuevo, para que las actualizaciones lleguen rápido.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
