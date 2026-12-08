@@ -30,9 +30,22 @@ class ErrorNegocio(Exception):
     """Error que se le muestra al usuario tal cual."""
 
 
+def _conectar():
+    """Conecta a SQL Server; si la red falla de momento, reintenta hasta 4 veces."""
+    import time
+    for intento in range(4):
+        try:
+            return pyodbc.connect(_CADENA, timeout=8, autocommit=False)
+        except pyodbc.OperationalError as e:
+            print(f"Conexión a SQL Server falló (intento {intento + 1} de 4): {str(e)[:160]}", flush=True)
+            if intento == 3:
+                raise ErrorNegocio("No se pudo conectar a la base de datos (SQL Server). Intenta de nuevo en un momento o avisa a TI.") from e
+            time.sleep(1)
+
+
 @contextmanager
 def conexion():
-    con = pyodbc.connect(_CADENA, timeout=15, autocommit=False)
+    con = _conectar()
     try:
         yield con.cursor()
         con.commit()

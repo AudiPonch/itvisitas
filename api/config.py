@@ -36,6 +36,8 @@ def cadena_conexion(pyodbc) -> str:
         f"UID={ENV['DB_USUARIO']};PWD={ENV['DB_CONTRASENA']};"
         f"Encrypt={'yes' if ENV.get('DB_CIFRAR', 'no').lower() in SI else 'no'};"
         f"TrustServerCertificate={'yes' if ENV.get('DB_CONFIAR_CERTIFICADO', 'si').lower() in SI else 'no'};"
+        # Si el nombre del servidor tiene varias IP, las prueba todas a la vez y usa la que conteste primero.
+        "MultiSubnetFailover=Yes;"
     )
 
 

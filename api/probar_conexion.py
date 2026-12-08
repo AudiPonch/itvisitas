@@ -61,7 +61,7 @@ def main() -> None:
     cadena = (
         f"DRIVER={{{driver}}};SERVER={servidor},{env['DB_PUERTO']};DATABASE={env['DB_BASE']};"
         f"UID={env['DB_USUARIO']};PWD={env['DB_CONTRASENA']};"
-        f"Encrypt={cifrar};TrustServerCertificate={confiar};"
+        f"Encrypt={cifrar};TrustServerCertificate={confiar};MultiSubnetFailover=Yes;"
     )
 
     print(f"Conectando a {servidor}:{env['DB_PUERTO']} / {env['DB_BASE']} como {env['DB_USUARIO']} ({driver})…")
