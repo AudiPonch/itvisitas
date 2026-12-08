@@ -34,10 +34,14 @@ jobs:
       - run: npm test
 
       # Compila la versión pública (sin semilla) y revisa que no lleve datos privados.
-      # VITE_API_URL es la dirección https de la API (variable del repositorio).
-      # Si está vacía, la página usa los datos de prueba del navegador.
+      # Variables del repositorio (Settings → Secrets and variables → Actions → Variables):
+      #   VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY → la app usa Supabase (recomendado).
+      #   VITE_API_URL → la API en Python + SQL Server (versión anterior).
+      # Sin ninguna, la página usa los datos de prueba del navegador.
       - run: npm run build:publico
         env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_API_URL: ${{ vars.VITE_API_URL }}
 
       - uses: actions/configure-pages@v5
