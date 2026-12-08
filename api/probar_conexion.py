@@ -48,7 +48,11 @@ def main() -> None:
         sys.exit("Falta pyodbc. Ejecuta:  pip install -r requirements.txt")
 
     env = leer_env(CARPETA / ".env")
-    faltan = [c for c in ("DB_SERVIDOR", "DB_PUERTO", "DB_BASE", "DB_USUARIO", "DB_CONTRASENA") if not env.get(c)]
+    sys.path.insert(0, str(CARPETA))
+    import protegido
+    contrasena = protegido.leer(env, "DB_CONTRASENA")
+    pwd = "{" + (contrasena or "").replace("}", "}}") + "}"  # admite ; o llaves en la contraseña
+    faltan = [c for c in ("DB_SERVIDOR", "DB_PUERTO", "DB_BASE", "DB_USUARIO") if not env.get(c)] + ([] if contrasena else ["DB_CONTRASENA"])
     if faltan:
         sys.exit(f"Faltan datos en .env: {', '.join(faltan)}")
 
@@ -60,7 +64,7 @@ def main() -> None:
     servidor = env["DB_SERVIDOR"].split(",")[0].strip()
     cadena = (
         f"DRIVER={{{driver}}};SERVER={servidor},{env['DB_PUERTO']};DATABASE={env['DB_BASE']};"
-        f"UID={env['DB_USUARIO']};PWD={env['DB_CONTRASENA']};"
+        f"UID={env['DB_USUARIO']};PWD={pwd};"
         f"Encrypt={cifrar};TrustServerCertificate={confiar};MultiSubnetFailover=Yes;"
     )
 

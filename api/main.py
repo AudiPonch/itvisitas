@@ -26,7 +26,9 @@ async def ciclo_de_vida(_: FastAPI):
     yield
 
 
-app = FastAPI(title="IT Visitas API", version="1.0", docs_url="/api/docs", redoc_url=None, lifespan=ciclo_de_vida)
+# La lista de rutas (/api/docs) queda oculta salvo API_DOCS=si en .env.
+app = FastAPI(title="IT Visitas API", version="1.0", docs_url="/api/docs" if config.DOCS else None,
+              openapi_url="/api/openapi.json" if config.DOCS else None, redoc_url=None, lifespan=ciclo_de_vida)
 
 
 # Va antes de CORS para que un error inesperado llegue a la página como mensaje (con permisos CORS)
@@ -97,12 +99,19 @@ def hora(_: dict = Depends(sesion)):
 
 
 @app.post("/api/sesion")
-def iniciar_sesion(d: dict):
+def iniciar_sesion(d: dict, request: Request):
+    correo = str(d.get("correo", "")).strip().lower()
+    ip = request.client.host if request.client else "?"
+    espera = seg.INTENTOS.bloqueado(correo, ip)
+    if espera:
+        raise HTTPException(429, f"Demasiados intentos fallidos. Espera {espera} min e intenta de nuevo.")
     with r.conexion() as cur:
-        u = r.usuario_por_correo(cur, str(d.get("correo", "")))
+        u = r.usuario_por_correo(cur, correo)
         ok = bool(u) and u["activo"] and seg.verificar_contrasena(str(d.get("contrasena", "")), u["contrasena_hash"], u["contrasena_sal"])
         if not ok:
+            seg.INTENTOS.fallo(correo, ip)
             raise HTTPException(401, "Correo o contraseña incorrectos, o el usuario está dado de baja.")
+        seg.INTENTOS.exito(correo)
         if seg.es_del_prototipo(u["contrasena_hash"]):  # se cambia a cifrado fuerte sin que la persona lo note
             r.guardar_contrasena(cur, u["id"], seg.cifrar_contrasena(d["contrasena"]), bool(u["debe_cambiar_contrasena"]))
         usuario = r._usuario(u)

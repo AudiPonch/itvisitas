@@ -61,3 +61,52 @@ def leer_token(token: str, secreto: str) -> dict | None:
         return datos if datos.get("exp", 0) > time.time() else None
     except Exception:
         return None
+
+
+# ------------------------- Límite de intentos de inicio de sesión -------------------------
+import threading as _hilos
+import time as _tiempo
+
+
+class Intentos:
+    """Frena a quien intente adivinar contraseñas: tras varios fallos en una ventana de tiempo,
+    ese correo (o esa dirección IP) espera antes de volver a intentar. Vive en memoria: se limpia al reiniciar."""
+
+    def __init__(self, por_correo: int = 5, por_ip: int = 20, ventana_min: int = 15, reloj=_tiempo.monotonic):
+        self.limites = {"c": por_correo, "i": por_ip}
+        self.ventana = ventana_min * 60
+        self.reloj = reloj
+        self._fallos: dict[str, list[float]] = {}
+        self._candado = _hilos.Lock()
+
+    def _recientes(self, clave: str, ahora: float) -> list[float]:
+        vivos = [t for t in self._fallos.get(clave, []) if ahora - t < self.ventana]
+        if vivos:
+            self._fallos[clave] = vivos
+        else:
+            self._fallos.pop(clave, None)
+        return vivos
+
+    def bloqueado(self, correo: str, ip: str) -> int:
+        """Minutos que faltan para poder intentar de nuevo (0 = puede intentar)."""
+        ahora = self.reloj()
+        with self._candado:
+            espera = 0.0
+            for tipo, clave in (("c", f"c:{correo}"), ("i", f"i:{ip}")):
+                fallos = self._recientes(clave, ahora)
+                if len(fallos) >= self.limites[tipo]:
+                    espera = max(espera, self.ventana - (ahora - fallos[-self.limites[tipo]]))
+            return int(-(-espera // 60)) if espera > 0 else 0
+
+    def fallo(self, correo: str, ip: str) -> None:
+        ahora = self.reloj()
+        with self._candado:
+            for clave in (f"c:{correo}", f"i:{ip}"):
+                self._fallos.setdefault(clave, []).append(ahora)
+
+    def exito(self, correo: str) -> None:
+        with self._candado:
+            self._fallos.pop(f"c:{correo}", None)
+
+
+INTENTOS = Intentos()

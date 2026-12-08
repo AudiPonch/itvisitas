@@ -22,6 +22,13 @@ def leer_env(ruta: Path = CARPETA / ".env") -> dict[str, str]:
 
 
 ENV = leer_env()
+
+import protegido  # noqa: E402  (contraseñas cifradas con DPAPI de Windows)
+
+
+def _odbc(valor: str) -> str:
+    """Valor seguro para la cadena ODBC aunque tenga ; o llaves."""
+    return "{" + valor.replace("}", "}}") + "}"
 SI = ("si", "sí", "yes", "true", "1")
 
 
@@ -33,7 +40,7 @@ def cadena_conexion(pyodbc) -> str:
     servidor = ENV["DB_SERVIDOR"].split(",")[0].strip()
     return (
         f"DRIVER={{{driver}}};SERVER={servidor},{ENV['DB_PUERTO']};DATABASE={ENV.get('DB_BASE', 'Aloha')};"
-        f"UID={ENV['DB_USUARIO']};PWD={ENV['DB_CONTRASENA']};"
+        f"UID={ENV['DB_USUARIO']};PWD={_odbc(protegido.leer(ENV, 'DB_CONTRASENA') or '')};"
         f"Encrypt={'yes' if ENV.get('DB_CIFRAR', 'no').lower() in SI else 'no'};"
         f"TrustServerCertificate={'yes' if ENV.get('DB_CONFIAR_CERTIFICADO', 'si').lower() in SI else 'no'};"
         # Si el nombre del servidor tiene varias IP, las prueba todas a la vez y usa la que conteste primero.
@@ -42,8 +49,11 @@ def cadena_conexion(pyodbc) -> str:
 
 
 # Firma de las sesiones. Si no está en .env, se genera una al arrancar (las sesiones se pierden al reiniciar).
-SECRETO = ENV.get("API_SECRETO") or secrets.token_urlsafe(48)
-SECRETO_TEMPORAL = "API_SECRETO" not in ENV
+SECRETO = protegido.leer(ENV, "API_SECRETO") or secrets.token_urlsafe(48)
+SECRETO_TEMPORAL = not (ENV.get("API_SECRETO") or ENV.get("API_SECRETO_CIFRADA"))
+
+# /api/docs (lista de rutas) solo si se pide en .env: API_DOCS=si
+DOCS = ENV.get("API_DOCS", "no").lower() in SI
 
 # Páginas que pueden usar la API.
 ORIGENES = [o.strip() for o in ENV.get(

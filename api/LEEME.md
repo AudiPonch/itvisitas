@@ -18,6 +18,17 @@ python -c "import secrets; print('API_SECRETO=' + secrets.token_urlsafe(48))"
 ```
 `.env` no se sube a GitHub. No compartas su contenido.
 
+## 2b. Cifrar la contraseña (recomendado, en el servidor)
+```
+.venv\Scripts\python proteger_env.py
+```
+Cifra `DB_CONTRASENA` y `API_SECRETO` con DPAPI de Windows: en el `.env` quedan como
+`DB_CONTRASENA_CIFRADA=dpapi:…`, que solo se puede descifrar en ese equipo.
+- Contraseña nueva de SQL Server: `proteger_env.py --contrasena` (no se ve al escribir).
+- Firma de sesiones nueva: `proteger_env.py --secreto` (cierra las sesiones abiertas).
+- Si cambias de servidor, vuelve a ejecutarlo ahí con `--contrasena --secreto`.
+Reinicia la API después.
+
 ## 3. Probar la conexión (solo lee)
 ```
 python probar_conexion.py
