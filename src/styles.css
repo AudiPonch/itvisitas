@@ -326,3 +326,11 @@ tr.detalle-casos td { background: color-mix(in srgb, var(--amarillo) 6%, transpa
 .combo-lista li.marcado { background: color-mix(in srgb, var(--amarillo) 22%, transparent); }
 .combo-lista li.elegido strong::after { content: ' ✓'; color: var(--rojo); }
 .combo-lista li.combo-vacio { cursor: default; font-size: 14px; }
+
+/* Botón PDF y su error */
+.boton-pdf { display: inline-flex; flex-direction: column; gap: 4px; }
+.err-txt { color: var(--acc); font-size: 12px; font-weight: 600; max-width: 220px; }
+/* Filtros del historial en una línea que se acomoda sola */
+.historial-filtros { flex-wrap: wrap; gap: 8px; align-items: center; }
+.historial-filtros h2 { margin: 0; min-width: 220px; }
+@media (max-width: 600px) { .historial-filtros select, .historial-filtros button { width: 100%; } }

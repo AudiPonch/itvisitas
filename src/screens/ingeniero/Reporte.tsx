@@ -1,9 +1,10 @@
+import { BotonPdf } from '../../components/BotonPdf';
 import { numero } from '../../logic/formato';
 import { duracionMin, promedio } from '../../logic/reglas';
 import { textoFalla } from '../../logic/catalogosFallas';
 import type { Visita } from '../../types';
 
-/** Resumen de la visita cerrada. En producción se genera en PDF y se envía por correo. */
+/** Resumen de la visita cerrada, con su reporte en PDF para descargar. */
 export function Reporte({ visita }: { visita: Visita }) {
   const { ingeniero, receptor } = visita.firmas;
   const prom = visita.encuesta ? promedio(visita.encuesta.calificaciones) : null;
@@ -11,12 +12,15 @@ export function Reporte({ visita }: { visita: Visita }) {
     <>
       <p className="okb">Visita cerrada y bloqueada. Duración: <strong>{duracionMin(visita)} min</strong>.</p>
       <section className="card">
-        <h3>Reporte · {visita.folio}</h3>
+        <div className="row">
+          <h3 className="grow">Reporte · {visita.folio}</h3>
+          <BotonPdf visita={visita} texto="Descargar PDF" />
+        </div>
         <p className="mute">
           Checklist completo · {visita.fallas.length} falla(s) · {visita.evidencias.length} foto(s)
         </p>
         {visita.fallas.map((f) => (
-          <p key={f.id} className="linea">{textoFalla(f)}: {f.solucion} ({f.tiempoMin} min)</p>
+          <p key={f.id} className="linea">{textoFalla(f)}: {f.solucion}{f.tiempoMin ? ` (${f.tiempoMin} min)` : ''}</p>
         ))}
         {visita.observaciones && <p className="linea">Observaciones: {visita.observaciones}</p>}
         <div className="row firmas-rep">

@@ -74,3 +74,17 @@ assert r.guardar_foto("Pollo Pepe", "PP-001", "2026-12-03", "F0000006", "antes",
 assert r.leer_foto(ruta).startswith("data:image/png;base64,")
 assert r.leer_foto("../../etc/passwd") is None
 print("fotos ok")
+
+# 5) PDF del reporte: solo visitas cerradas, y el ingeniero solo las suyas.
+import reporte
+r.visita_para_reporte = lambda cur, vid: {"folio": f"F{vid:07d}", "estado": VISITAS[vid].get("estado", "Cerrada")}
+reporte.generar_pdf = lambda v: b"%PDF-1.4 prueba"
+VISITAS[6]["estado"] = "Cerrada"
+res = cli.get("/api/visitas/6/reporte.pdf", headers=L)
+assert res.status_code == 200 and res.content.startswith(b"%PDF"), res.status_code
+assert res.headers["content-type"] == "application/pdf" and "Reporte_F0000006.pdf" in res.headers["content-disposition"]
+VISITAS[6]["estado"] = "En curso"
+assert cli.get("/api/visitas/6/reporte.pdf", headers=L).status_code == 409
+assert cli.get("/api/visitas/5/reporte.pdf", headers=L).status_code == 403   # visita de otro ingeniero
+assert cli.get("/api/visitas/6/reporte.pdf").status_code == 401              # sin sesión
+print("descarga del PDF ok")

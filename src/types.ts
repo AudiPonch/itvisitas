@@ -82,7 +82,8 @@ export interface Falla {
   opciones: string[];
   causa: string;
   solucion: string;
-  tiempoMin: number;
+  /** Ya no se captura (la duración sale del inicio y fin de la visita); las fallas anteriores lo conservan. */
+  tiempoMin?: number;
 }
 
 export interface Evidencia {

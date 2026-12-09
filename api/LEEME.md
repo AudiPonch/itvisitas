@@ -62,7 +62,12 @@ VITE_API_URL=http://localhost:8000
 y arranca la app con `npm run dev`. El pie de página dirá **"datos guardados en SQL Server"**.
 Sin ese archivo, la app sigue usando los datos de prueba del navegador.
 
-## 7. Fotos en Google Drive (opcional)
+## 7. Reporte en PDF
+Cada visita cerrada se puede descargar en PDF (datos, checklist, fallas, fotos, firmas y encuesta) desde
+**Historial**, **Calendario** o la pantalla del ingeniero. Lo genera la API: `GET /api/visitas/{id}/reporte.pdf`.
+El ingeniero solo descarga los de sus visitas. Necesita `fpdf2` y `tzdata` (vienen en requirements.txt).
+
+## 8. Fotos en Google Drive (opcional)
 Las fotos se guardan en Drive con la misma estructura de carpetas: `PP/PP001/2026/12/2026-12-08_F0000001/antes_01.jpg`.
 1. En Google Cloud crea una **cuenta de servicio**, activa la **Google Drive API** y descarga su llave JSON.
 2. Guarda la llave en `api\credenciales\drive.json` (esa carpeta no se sube a GitHub).
@@ -78,4 +83,5 @@ Si Drive falla, la foto se queda en `evidencias` y la API la sube sola (al arran
 python pruebas\prueba_api.py
 python pruebas\prueba_visita.py
 python pruebas\prueba_drive.py
+python pruebas\prueba_reporte.py
 ```

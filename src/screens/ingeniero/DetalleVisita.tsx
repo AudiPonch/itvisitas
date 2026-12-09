@@ -22,9 +22,8 @@ interface Props {
   onCambio: () => void;
 }
 
-// tiempoMin se guarda como texto mientras se escribe, para poder borrarlo por completo.
 // Los catálogos los edita el Administrador; 0 = usar el primero de la lista.
-const fallaVacia = { problemaId: 0, opcionIds: [] as number[], causaFallaId: 0, solucion: '', tiempoMin: '' };
+const fallaVacia = { problemaId: 0, opcionIds: [] as number[], causaFallaId: 0, solucion: '' };
 
 export function DetalleVisita({ visitaId, usuario, onVolver, onCambio }: Props) {
   const { sucursalDe, pasosDe, catalogos } = useDatos();
@@ -89,8 +88,6 @@ export function DetalleVisita({ visitaId, usuario, onVolver, onCambio }: Props) 
 
   const agregarFalla = () => {
     if (!falla.solucion.trim()) return setError('Describe la solución aplicada');
-    const minutos = Number.parseInt(falla.tiempoMin, 10);
-    if (!Number.isInteger(minutos) || minutos < 1) return setError('Indica el tiempo en minutos (1 o más)');
     if (!problemaElegido || !causaElegida) return setError('El catálogo de fallas está incompleto; avisa al administrador');
     if (!opcionesMarcadas.length) return setError(`Marca al menos una opción de ${problemaElegido.nombre}`);
     setError('');
@@ -99,7 +96,6 @@ export function DetalleVisita({ visitaId, usuario, onVolver, onCambio }: Props) 
       problemaId: problemaElegido.id, opcionIds: opcionesMarcadas.map((o) => o.id), causaFallaId: causaElegida.id,
       problema: problemaElegido.nombre, opciones: opcionesMarcadas.map((o) => o.nombre), causa: causaElegida.nombre,
       solucion: falla.solucion.trim(),
-      tiempoMin: minutos,
     };
     editar({ fallas: [...visita.fallas, nueva] });
     setFalla(fallaVacia);
@@ -203,7 +199,7 @@ export function DetalleVisita({ visitaId, usuario, onVolver, onCambio }: Props) 
             <span>
               <strong>{textoFalla(f)}</strong> · causa: {f.causa}
               <br />
-              <span className="mute">{f.solucion} · {f.tiempoMin} min</span>
+              <span className="mute">{f.solucion}{f.tiempoMin ? ` · ${f.tiempoMin} min` : ''}</span>
             </span>
             <button className="sec sm" onClick={() => editar({ fallas: visita.fallas.filter((x) => x.id !== f.id) })}>Quitar</button>
           </div>
@@ -231,16 +227,6 @@ export function DetalleVisita({ visitaId, usuario, onVolver, onCambio }: Props) 
         </select>
         <label htmlFor="f-sol">Solución aplicada</label>
         <input id="f-sol" placeholder="Ej. cambio de cabezal térmico" value={falla.solucion} onChange={(e) => setFalla({ ...falla, solucion: e.target.value })} />
-        <label htmlFor="f-min">Tiempo (min)</label>
-        <input
-          id="f-min"
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          placeholder="Ej. 15"
-          value={falla.tiempoMin}
-          onChange={(e) => setFalla({ ...falla, tiempoMin: e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 4) })}
-        />
         <button className="sec full" onClick={agregarFalla}>Agregar falla</button>
       </section>
 

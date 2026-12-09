@@ -10,19 +10,20 @@ import { Bitacora } from './screens/coordinador/Bitacora';
 import { Calendario } from './screens/coordinador/Calendario';
 import { DetalleVisita } from './screens/ingeniero/DetalleVisita';
 import { MisVisitas } from './screens/ingeniero/MisVisitas';
+import { Historial } from './screens/Historial';
 import { CambiarContrasena } from './screens/CambiarContrasena';
 import { Login } from './screens/Login';
 import type { CatalogosEditables, Municipio, Rol, Sucursal, Usuario, Visita } from './types';
 
-type Pestana = 'visitas' | 'calendario' | 'personal' | 'sucursales' | 'catalogos' | 'bitacora';
+type Pestana = 'visitas' | 'historial' | 'calendario' | 'personal' | 'sucursales' | 'catalogos' | 'bitacora';
 
 /** Qué pestañas ve cada rol. */
 const PESTANAS: Record<Rol, [Pestana, string][]> = {
-  Administrador: [['calendario', 'Calendario'], ['personal', 'Personal'], ['sucursales', 'Sucursales'], ['catalogos', 'Catálogos'], ['bitacora', 'Bitácora']],
-  Coordinador: [['calendario', 'Calendario'], ['personal', 'Ingenieros'], ['bitacora', 'Bitácora']],
-  Ingeniero: [['visitas', 'Mis visitas']],
+  Administrador: [['calendario', 'Calendario'], ['historial', 'Historial'], ['personal', 'Personal'], ['sucursales', 'Sucursales'], ['catalogos', 'Catálogos'], ['bitacora', 'Bitácora']],
+  Coordinador: [['calendario', 'Calendario'], ['historial', 'Historial'], ['personal', 'Ingenieros'], ['bitacora', 'Bitácora']],
+  Ingeniero: [['visitas', 'Mis visitas'], ['historial', 'Historial']],
   'Gerente de sucursal': [],
-  Lectura: [['calendario', 'Calendario']],
+  Lectura: [['calendario', 'Calendario'], ['historial', 'Historial']],
 };
 
 export default function App() {
@@ -149,6 +150,9 @@ export default function App() {
             ) : (
               <DetalleVisita key={abierta} visitaId={abierta} usuario={usuario} onVolver={() => { setAbierta(null); recargar(); }} onCambio={recargar} />
             ))}
+            {pestana === 'historial' && (
+              <Historial visitas={visitas} onAbrir={usuario.rol === 'Ingeniero' ? (id) => { setAbierta(id); setPestana('visitas'); } : undefined} />
+            )}
             {pestana === 'calendario' && <Calendario key={asignarA ?? 0} usuario={usuario} visitas={visitas} onCambio={recargar} ingenieroInicial={asignarA} />}
             {pestana === 'personal' && <Personal visitas={visitas} soloLectura={usuario.rol !== 'Administrador'} onAsignar={(id) => { setAsignarA(id); setPestana('calendario'); }} />}
             {pestana === 'sucursales' && <Sucursales />}

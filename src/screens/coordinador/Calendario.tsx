@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePopover } from '../../components/usePopover';
+import { BotonPdf } from '../../components/BotonPdf';
 import { Chip } from '../../components/Chip';
 import { DatePicker } from '../../components/DatePicker';
 import { TimePicker } from '../../components/TimePicker';
@@ -273,6 +274,8 @@ export function Calendario({ usuario, visitas, onCambio, ingenieroInicial }: Pro
                       <button className="sec sm" onClick={() => abrirDialogo('reprogramar', v)}>Reprogramar</button>
                       <button className="sec sm" onClick={() => abrirDialogo('cancelar', v)}>Cancelar</button>
                     </div>
+                  ) : v.estado === 'Cerrada' && api.descargarReporte ? (
+                    <BotonPdf visita={v} />
                   ) : (
                     <span className="mute">{v.estado === 'En curso' ? 'En sitio' : 'Bloqueada'}</span>
                   )}

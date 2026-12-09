@@ -11,10 +11,11 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 import config
 import drive
+import reporte
 import repositorio as r
 import respaldo
 import seguridad as seg
@@ -100,18 +101,18 @@ def hora(_: dict = Depends(sesion)):
 
 @app.post("/api/sesion")
 def iniciar_sesion(d: dict, request: Request):
-    correo = str(d.get("correo", "")).strip().lower()
+    correo_usuario = str(d.get("correo", "")).strip().lower()
     ip = request.client.host if request.client else "?"
-    espera = seg.INTENTOS.bloqueado(correo, ip)
+    espera = seg.INTENTOS.bloqueado(correo_usuario, ip)
     if espera:
         raise HTTPException(429, f"Demasiados intentos fallidos. Espera {espera} min e intenta de nuevo.")
     with r.conexion() as cur:
-        u = r.usuario_por_correo(cur, correo)
+        u = r.usuario_por_correo(cur, correo_usuario)
         ok = bool(u) and u["activo"] and seg.verificar_contrasena(str(d.get("contrasena", "")), u["contrasena_hash"], u["contrasena_sal"])
         if not ok:
-            seg.INTENTOS.fallo(correo, ip)
+            seg.INTENTOS.fallo(correo_usuario, ip)
             raise HTTPException(401, "Correo o contraseña incorrectos, o el usuario está dado de baja.")
-        seg.INTENTOS.exito(correo)
+        seg.INTENTOS.exito(correo_usuario)
         if seg.es_del_prototipo(u["contrasena_hash"]):  # se cambia a cifrado fuerte sin que la persona lo note
             r.guardar_contrasena(cur, u["id"], seg.cifrar_contrasena(d["contrasena"]), bool(u["debe_cambiar_contrasena"]))
         usuario = r._usuario(u)
@@ -302,6 +303,18 @@ def guardar_visita(vid: int, d: dict, s: dict = Depends(sesion)):
         r.guardar_visita(cur, {**d["visita"], "id": vid}, fila)
         r.bitacora(cur, "visita", vid, s["uid"], accion, str(d.get("detalle", ""))[:500])
         return r.obtener_visita(cur, vid)
+
+
+@app.get("/api/visitas/{vid}/reporte.pdf")
+def reporte_pdf(vid: int, s: dict = Depends(sesion)):
+    """Reporte en PDF de una visita cerrada. El ingeniero solo descarga los de sus visitas."""
+    with r.conexion() as cur:
+        _visita_permitida(cur, vid, s)
+        v = r.visita_para_reporte(cur, vid)
+    if v["estado"] != "Cerrada":
+        raise HTTPException(409, "El reporte se genera cuando la visita está cerrada.")
+    return Response(reporte.generar_pdf(v), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="Reporte_{v["folio"]}.pdf"'})
 
 
 @app.get("/api/bitacora")

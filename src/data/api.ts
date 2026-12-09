@@ -69,6 +69,9 @@ export interface Api {
   /** Guarda la visita y deja el movimiento en la bitácora. */
   guardarVisita(visita: Visita, usuarioId: number, accion: AccionBitacora, detalle: string): Promise<Visita>;
 
+  /** Reporte en PDF de una visita cerrada. Solo con la base de datos real (lo genera la API en Python). */
+  descargarReporte?(visitaId: number): Promise<Blob>;
+
   listarBitacora(): Promise<RegistroBitacora[]>;
   /** Hora del servidor. En producción la devuelve la API; aquí es el reloj local. */
   horaServidor(): Promise<Date>;

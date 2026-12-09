@@ -110,6 +110,23 @@ export class HttpApi implements Api {
     return this.pedir<Visita>('PUT', `/api/visitas/${visita.id}`, { visita, accion, detalle });
   }
 
+  async descargarReporte(visitaId: number): Promise<Blob> {
+    let resp: Response;
+    try {
+      resp = await fetch(`${this.base}/api/visitas/${visitaId}/reporte.pdf`, {
+        headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+      });
+    } catch {
+      throw new Error('No hay conexión con el servidor de la app. Revisa tu internet o avisa a TI.');
+    }
+    if (!resp.ok) {
+      let detalle = `Error ${resp.status}`;
+      try { const j = await resp.json(); if (typeof j.detail === 'string') detalle = j.detail; } catch { /* sin cuerpo */ }
+      throw new Error(detalle);
+    }
+    return resp.blob();
+  }
+
   listarBitacora() { return this.pedir<RegistroBitacora[]>('GET', '/api/bitacora'); }
   async horaServidor() { return new Date((await this.pedir<{ hora: string }>('GET', '/api/hora')).hora); }
 

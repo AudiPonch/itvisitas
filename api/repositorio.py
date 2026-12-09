@@ -228,6 +228,9 @@ def crear_elemento(cur, tipo: str, nombre: str, actor: int, padre_id: int | None
 
 
 # ============================== Sucursales ==============================
+_SEL_SUCURSAL = "SELECT id, codigo, nombre, marca, estado, municipio_id, activo FROM itvisitas.Sucursal"
+
+
 def _sucursal(f: dict) -> dict:
     return {"id": f["id"], "codigo": f["codigo"], "nombre": f["nombre"], "marcaId": MARCA_ID.get(f["marca"], 1),
             "estado": f["estado"], "municipioId": f["municipio_id"] or 0, "activo": bool(f["activo"])}
@@ -235,11 +238,11 @@ def _sucursal(f: dict) -> dict:
 
 def listar_sucursales(cur) -> list[dict]:
     return [_sucursal(f) for f in _filas(cur.execute(
-        "SELECT id, codigo, nombre, marca, estado, municipio_id, activo FROM itvisitas.Sucursal ORDER BY codigo"))]
+        _SEL_SUCURSAL + " ORDER BY codigo"))]
 
 
 def _sucursal_por_codigo(cur, codigo: str) -> dict | None:
-    f = _filas(cur.execute("SELECT id, codigo, nombre, marca, estado, municipio_id, activo FROM itvisitas.Sucursal WHERE codigo = ?", codigo))
+    f = _filas(cur.execute(_SEL_SUCURSAL + " WHERE codigo = ?", codigo))
     return f[0] if f else None
 
 
@@ -255,7 +258,7 @@ def guardar_sucursal(cur, s: dict, actor: int) -> dict:
     else:
         sid = _insertar(cur, "INSERT INTO itvisitas.Sucursal (codigo, nombre, marca, estado, municipio_id, activo) VALUES (?,?,?,?,?,?)", *valores)
         bitacora(cur, "sucursal", sid, actor, "alta", f"{s['codigo']} · {s['nombre']}")
-    return _sucursal(_filas(cur.execute("SELECT id, codigo, nombre, marca, estado, municipio_id, activo FROM itvisitas.Sucursal WHERE id = ?", sid))[0])
+    return _sucursal(_filas(cur.execute(_SEL_SUCURSAL + " WHERE id = ?", sid))[0])
 
 
 def importar_sucursales(cur, filas: list[dict], actor: int) -> dict:
@@ -463,6 +466,25 @@ def leer_foto(ruta: str | None) -> str | None:
     else:
         datos = None
     return f"data:{tipo};base64," + base64.b64encode(datos).decode() if datos else None
+
+
+def visita_para_reporte(cur, vid: int) -> dict:
+    """La visita completa (con fotos) y los nombres que necesita el PDF."""
+    fila = _fila_visita(cur, vid)
+    if not fila:
+        raise ErrorNegocio("Visita no encontrada.")
+    v = _visita(fila, con_fotos=True)
+    s = cur.execute("SELECT codigo, nombre, marca FROM itvisitas.Sucursal WHERE id = ?", fila["sucursal_id"]).fetchone()
+    ing = usuario_por_id(cur, fila["ingeniero_id"]) or {}
+    coo = (usuario_por_id(cur, fila["coordinador_id"]) if fila["coordinador_id"] else None) or {}
+    v.update({
+        "sucursal": {"codigo": s[0], "nombre": s[1], "marca": s[2]},
+        "tipo": fila["tipo_visita"],
+        "ingeniero": ing.get("nombre", ""),
+        "coordinador": coo.get("nombre", ""),
+        "checklistNombres": _json(fila["checklist"], []),
+    })
+    return v
 
 
 def hora_servidor(cur) -> str:
