@@ -317,7 +317,8 @@ _TIENE_COSTOS: bool | None = None
 def _hay_costos(cur) -> bool:
     """La columna costos llega con db/visitas_aloha_v1.1_costos.sql; sin ella la API sigue funcionando."""
     global _TIENE_COSTOS
-    if _TIENE_COSTOS is None:
+    # Solo se recuerda el "sí": si el script se ejecuta con la API encendida, se detecta sin reiniciarla.
+    if not _TIENE_COSTOS:
         _TIENE_COSTOS = cur.execute("SELECT COL_LENGTH(N'itvisitas.Visita', N'costos')").fetchone()[0] is not None
         if not _TIENE_COSTOS:
             print("Aviso: falta la columna itvisitas.Visita.costos; ejecuta db/visitas_aloha_v1.1_costos.sql para guardar costos.", flush=True)
@@ -405,6 +406,53 @@ def _costos(c) -> str | None:
     return json.dumps(limpio, ensure_ascii=False) if (limpio["uber"] or limpio["servicio"] or productos) else None
 
 
+def eliminar_visitas(cur, ids: list[int], actor: int) -> dict:
+    """Borra definitivamente visitas (pensado para las de prueba) y libera el folio.
+
+    El folio sale del id (IDENTITY). Tras borrar, el contador se regresa al id más alto que queda,
+    así la siguiente visita toma el primer folio libre al final. Un hueco en medio no se rellena:
+    los folios reales siempre quedan en orden.
+    """
+    ids = sorted({int(i) for i in ids if str(i).lstrip("-").isdigit() and int(i) > 0})
+    if not ids:
+        raise ErrorNegocio("Elige al menos una visita.")
+    marcas = ",".join("?" * len(ids))
+    filas = cur.execute(f"SELECT id, folio, evidencias FROM itvisitas.Visita WHERE id IN ({marcas})", *ids).fetchall()
+    if not filas:
+        raise ErrorNegocio("Esas visitas ya no existen.")
+    borrar = [f[0] for f in filas]
+    folios = [f[1] for f in filas]
+    rutas = []
+    for f in filas:
+        rutas += [e.get("ruta") for e in (_json(f[2], []) or []) if isinstance(e, dict) and e.get("ruta")]
+    marcas = ",".join("?" * len(borrar))
+    # Su historial en la bitácora se va con ellas: si el folio se reutiliza, la visita nueva no hereda movimientos ajenos.
+    cur.execute(f"DELETE FROM itvisitas.Bitacora WHERE tabla = N'visita' AND registro_id IN ({marcas})", *borrar)
+    cur.execute(f"DELETE FROM itvisitas.Visita WHERE id IN ({marcas})", *borrar)
+    maximo = cur.execute("SELECT ISNULL(MAX(id), 0) FROM itvisitas.Visita").fetchone()[0]
+    liberado = True
+    try:
+        cur.execute(f"DBCC CHECKIDENT ('itvisitas.Visita', RESEED, {int(maximo)}) WITH NO_INFOMSGS")
+    except Exception as e:  # sin permiso de ALTER sobre la tabla: se borra igual, pero el folio no se reutiliza
+        liberado = False
+        print(f"Aviso: no se pudo reiniciar el contador de folios ({type(e).__name__}).", flush=True)
+    siguiente = f"F{maximo + 1:07d}" if liberado else None
+    bitacora(cur, "visita", 0, actor, "baja",
+             f"Eliminadas {len(folios)} visitas: {', '.join(folios)}" + (f" · siguiente folio {siguiente}" if siguiente else ""))
+    # Fotos en el servidor (las de Drive se quedan en Drive)
+    base = config.CARPETA_EVIDENCIAS.resolve()
+    for ruta in rutas:
+        try:
+            archivo = (base / ruta).resolve()
+            if base in archivo.parents and archivo.is_file():
+                archivo.unlink()
+                if archivo.parent != base and not any(archivo.parent.iterdir()):
+                    archivo.parent.rmdir()
+        except OSError:
+            pass
+    return {"eliminadas": len(folios), "folios": folios, "folioLiberado": liberado, "siguienteFolio": siguiente}
+
+
 def _nombres_pasos(cur) -> dict[int, str]:
     return {r[0]: r[1] for r in cur.execute("SELECT id, nombre FROM itvisitas.Catalogo WHERE tipo = N'checklist'").fetchall()}
 
@@ -434,8 +482,11 @@ def guardar_visita(cur, v: dict, fila: dict) -> None:
         1 if v.get("revisarHora") else 0, 1 if v.get("bloqueada") else 0, v.get("observaciones"),
         dump(checklist), dump(v.get("fallas")), dump(evidencias), dump(v.get("firmas")), dump(v.get("encuesta")), v["id"],
     )
+    costos = _costos(v.get("costos"))
     if _hay_costos(cur):
-        cur.execute("UPDATE itvisitas.Visita SET costos=? WHERE id=?", _costos(v.get("costos")), v["id"])
+        cur.execute("UPDATE itvisitas.Visita SET costos=? WHERE id=?", costos, v["id"])
+    elif costos:
+        raise ErrorNegocio("Los costos no se pueden guardar: falta ejecutar db/visitas_aloha_v1.1_costos.sql en SQL Server. Avisa a TI.")
 
 
 def listar_bitacora(cur, limite: int = 500) -> list[dict]:

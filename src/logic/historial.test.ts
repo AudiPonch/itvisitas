@@ -37,7 +37,7 @@ describe('historial', () => {
   });
 
   it('resume duración, satisfacción y fallas de las cerradas', () => {
-    expect(resumenHistorial(visitas)).toEqual({ total: 4, cerradas: 2, canceladas: 1, fallas: 1, duracionProm: 50, satisfaccionProm: 4.8, costoTotal: 1270.5 });
+    expect(resumenHistorial(visitas)).toEqual({ total: 4, cerradas: 2, canceladas: 1, fallas: 1, duracionProm: 50, satisfaccionProm: 4.8, costoTotal: 1374.5 });
   });
 
   it('exporta a CSV con BOM y comillas donde hace falta', () => {
@@ -45,6 +45,6 @@ describe('historial', () => {
     const [enc, fila] = csv.replace('﻿', '').trim().split('\r\n');
     expect(csv.startsWith('﻿')).toBe(true);
     expect(enc.split(',')[0]).toBe('Folio');
-    expect(fila).toBe('F0000001,2026-12-02,09:00,PP-014,Pollo Pepe Chapalita,Ariel García,Preventivo,Cerrada,40,1,"Hardware (CPU): Limpieza, ""a fondo""",4.8,,,120.5,500,Fuente ($650),650,1270.5');
+    expect(fila).toBe('F0000001,2026-12-02,09:00,PP-014,Pollo Pepe Chapalita,Ariel García,Preventivo,Cerrada,40,1,"Hardware (CPU): Limpieza, ""a fondo""",4.8,,,120.5,500,Fuente ($650),650,1270.5,104,1374.5');
   });
 });

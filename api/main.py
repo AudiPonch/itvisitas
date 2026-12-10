@@ -296,6 +296,12 @@ def crear_visita(d: dict, s: dict = Depends(sesion)):
         return r.crear_visita(cur, d, s["uid"])
 
 
+@app.post("/api/visitas/eliminar")
+def eliminar_visitas(ids: list[int], s: dict = Depends(ADMIN)):
+    with r.conexion() as cur:
+        return r.eliminar_visitas(cur, ids, s["uid"])
+
+
 @app.put("/api/visitas/{vid}/borrador")
 def borrador(vid: int, v: dict, s: dict = Depends(sesion)):
     with r.conexion() as cur:

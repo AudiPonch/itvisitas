@@ -10,6 +10,16 @@ const INICIABLES: EstadoVisita[] = ['Programada', 'Reprogramada'];
 export const MIN_CHECKLIST = 1;
 
 /** iniciar_trabajo: registra la hora de inicio. */
+/** Margen para diferencias normales entre relojes (segundos, cambio de red). */
+export const TOLERANCIA_RELOJ_MIN = 5;
+
+/**
+ * El celular dice una hora posterior a la del servidor por más del margen: su reloj está adelantado
+ * (o se movió a mano). Una hora del celular ANTERIOR es normal: se trabajó sin señal y se sincronizó después.
+ */
+export const relojAdelantado = (horaCelular: Date, horaServidor: Date) =>
+  horaCelular.getTime() - horaServidor.getTime() > TOLERANCIA_RELOJ_MIN * 60_000;
+
 export function iniciarTrabajo(
   visita: Visita,
   usuarioId: number,
@@ -26,7 +36,7 @@ export function iniciarTrabajo(
     ...visita,
     horaInicio: horaCelular.toISOString(),                           // paso 3
     horaServidorInicio: horaServidor.toISOString(),
-    revisarHora: visita.revisarHora || horaCelular > horaServidor,   // paso 4
+    revisarHora: visita.revisarHora || relojAdelantado(horaCelular, horaServidor),   // paso 4
     estado: 'En curso',                                              // paso 5
   };
   return { ok: true, valor: nueva };
@@ -61,7 +71,7 @@ export function cerrarVisita(
     ...visita,
     horaFin: horaCelular.toISOString(),                                                // paso 6
     horaServidorFin: horaServidor.toISOString(),
-    revisarHora: visita.revisarHora || horaCelular > horaServidor,
+    revisarHora: visita.revisarHora || relojAdelantado(horaCelular, horaServidor),
     estado: 'Cerrada',
     bloqueada: true,
   };

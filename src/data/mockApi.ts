@@ -521,6 +521,22 @@ export class MockApi implements Api {
     return v ? structuredClone(v) : undefined;
   }
 
+  async eliminarVisitas(ids: number[], actorId: number) {
+    await espera();
+    const quitar = new Set(ids);
+    const borrar = this.estado.visitas.filter((v) => quitar.has(v.id));
+    if (!borrar.length) throw new Error('Esas visitas ya no existen.');
+    this.estado.visitas = this.estado.visitas.filter((v) => !quitar.has(v.id));
+    this.estado.bitacora = this.estado.bitacora.filter((b) => !(b.tabla === 'visita' && quitar.has(b.registroId)));
+    const maximo = this.estado.visitas.reduce((m, v) => Math.max(m, v.id), 0);
+    this.estado.sig.visita = maximo + 1;
+    const folios = borrar.map((v) => v.folio);
+    const siguienteFolio = formatoFolio(maximo + 1);
+    this.registrar('visita', 0, actorId, 'baja', `Eliminadas ${folios.length} visitas: ${folios.join(', ')} · siguiente folio ${siguienteFolio}`);
+    this.guardar();
+    return { eliminadas: folios.length, folios, folioLiberado: true, siguienteFolio };
+  }
+
   async crearVisita(datos: NuevaVisita, usuarioId: number) {
     await espera();
     const v = nueva(this.estado.sig.visita++, datos);

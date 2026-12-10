@@ -133,7 +133,7 @@ export function DetalleVisita({ visitaId, usuario, onVolver, onCambio }: Props) 
         <div><small>Hora de inicio</small><strong>{hora(visita.horaInicio)}</strong></div>
         <div><small>Hora de fin</small><strong>{hora(visita.horaFin)}</strong></div>
       </div>
-      {visita.revisarHora && <p className="aviso">La hora del celular no coincide con la del servidor. Se revisará.</p>}
+      {visita.revisarHora && <p className="aviso">El reloj de este celular está adelantado más de 5 minutos: coordinación revisará las horas.</p>}
       {error && <p className="err" role="alert">{error}</p>}
     </>
   );

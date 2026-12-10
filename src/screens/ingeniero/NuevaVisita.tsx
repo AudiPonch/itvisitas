@@ -74,7 +74,7 @@ export function NuevaVisita({ usuario, onCreada }: { usuario: Usuario; onCreada:
         </div>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
-      <div className="row">
+      <div className="row acciones">
         <button className="pri grow" onClick={guardar} disabled={ocupado}>{ocupado ? 'Guardando…' : 'Programar'}</button>
         <button className="sec" onClick={() => { setAbierto(false); setError(''); setForm(vacio); setClave((k) => k + 1); }}>Cancelar</button>
       </div>

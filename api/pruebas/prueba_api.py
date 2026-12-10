@@ -99,3 +99,11 @@ assert cli.get("/api/visitas/6/reporte.pdf", headers=L).status_code == 409
 assert cli.get("/api/visitas/5/reporte.pdf", headers=L).status_code == 403   # visita de otro ingeniero
 assert cli.get("/api/visitas/6/reporte.pdf").status_code == 401              # sin sesión
 print("descarga del PDF ok")
+
+# 6) Eliminar visitas: solo Administrador.
+r.eliminar_visitas = lambda cur, ids, a: {"eliminadas": len(ids), "folios": [], "folioLiberado": True, "siguienteFolio": "F0000005"}
+assert cli.post("/api/visitas/eliminar", headers=L, json=[6]).status_code == 403
+assert cli.post("/api/visitas/eliminar", json=[6]).status_code == 401
+res = cli.post("/api/visitas/eliminar", headers=A, json=[6, 7])
+assert res.status_code == 200 and res.json()["eliminadas"] == 2, res.text
+print("eliminar visitas ok")

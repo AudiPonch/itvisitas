@@ -25,7 +25,9 @@ assert pdf.startswith(b"%PDF") and len(pdf) > 2000, len(pdf)
 assert reporte.generar_pdf({**v, "encuesta": None, "evidencias": [], "firmas": {}, "fallas": []}).startswith(b"%PDF")
 assert reporte.duracion_min(v) == 45 and reporte.numero(reporte.promedio(v)) == "4.6"
 assert reporte.hora("2026-12-08T22:35:00Z") == "16:35"   # hora de México
-assert reporte.total_costos(v["costos"]) == 1270.5 and reporte.dinero(1270.5) == "$1,270.50"
+assert reporte.desglose(v["costos"]) == (1270.5, 104.0, 1374.5)   # IVA solo de la fuente ($650)
+assert reporte.total_costos(v["costos"]) == 1374.5 and reporte.dinero(1374.5) == "$1,374.50"
+assert reporte.desglose({"uber": 134.65, "servicio": 900, "productos": [{"nombre": "DVR", "costo": 1250}]}) == (2284.65, 200.0, 2484.65)
 assert reporte.total_costos(None) == 0
 # Sin costos capturados: el PDF sale con todo en $0.00
 assert reporte.generar_pdf({**v, "costos": None}).startswith(b"%PDF")

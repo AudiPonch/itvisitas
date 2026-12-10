@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { api } from '../data/api';
+import { Modal } from '../components/Modal';
 import { BotonPdf, guardarArchivo } from '../components/BotonPdf';
 import { BotonCalendario } from '../components/BotonCalendario';
 import { Chip } from '../components/Chip';
@@ -26,8 +28,15 @@ const fecha = (yyyyMmDd: string) =>
  * Administración y coordinación ven a todos los ingenieros; cada ingeniero ve solo las suyas.
  */
 export function Historial({ visitas, onAbrir }: Props) {
-  const { usuario, usuarios, sucursalDe, usuarioDe } = useDatos();
+  const { usuario, usuarios, sucursalDe, usuarioDe, recargar } = useDatos();
   const esIngeniero = usuario.rol === 'Ingeniero';
+  const puedeEliminar = usuario.rol === 'Administrador' && !!api.eliminarVisitas;
+  const [marcadas, setMarcadas] = useState<Set<number>>(new Set());
+  const [confirmar, setConfirmar] = useState(false);
+  const [palabra, setPalabra] = useState('');
+  const [borrando, setBorrando] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const [errorBorrar, setErrorBorrar] = useState('');
   const [ingenieroId, setIngenieroId] = useState(0);
   const [periodo, setPeriodo] = useState<Periodo>('mes');
   const [estado, setEstado] = useState<FiltroEstado>('todas');
@@ -43,6 +52,35 @@ export function Historial({ visitas, onAbrir }: Props) {
   const lista = filtrarHistorial(propias, { ingenieroId: esIngeniero ? 0 : ingenieroId, periodo, estado, texto }, sucursalDe);
   const r = resumenHistorial(lista);
   const nombreIng = (id: number) => usuarioDe(id)?.nombre ?? '—';
+
+  const visibles = new Set(lista.map((v) => v.id));
+  const elegidas = visitas.filter((v) => marcadas.has(v.id) && visibles.has(v.id));
+  const todasMarcadas = lista.length > 0 && lista.every((v) => marcadas.has(v.id));
+  const marcar = (id: number) => setMarcadas((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const marcarTodas = () => setMarcadas(todasMarcadas ? new Set() : new Set(lista.map((v) => v.id)));
+  // ¿Se borran las más recientes? Solo entonces el folio vuelve a quedar libre.
+  const maxRestante = visitas.filter((v) => !elegidas.some((e) => e.id === v.id)).reduce((m, v) => Math.max(m, v.id), 0);
+  const huecos = elegidas.filter((v) => v.id < maxRestante).map((v) => v.folio);
+
+  const eliminar = async () => {
+    if (!api.eliminarVisitas) return;
+    setBorrando(true);
+    setErrorBorrar('');
+    try {
+      const r = await api.eliminarVisitas(elegidas.map((v) => v.id), usuario.id);
+      setAviso(`Se eliminaron ${r.eliminadas} visita(s): ${r.folios.join(', ')}.` +
+        (r.folioLiberado && r.siguienteFolio ? ` La siguiente visita tomará el folio ${r.siguienteFolio}.`
+          : ' El servidor no permitió reiniciar el contador: los folios borrados no se reutilizarán.'));
+      setMarcadas(new Set());
+      setConfirmar(false);
+      setPalabra('');
+      recargar();
+    } catch (e) {
+      setErrorBorrar(e instanceof Error ? e.message : 'No se pudieron eliminar.');
+    } finally {
+      setBorrando(false);
+    }
+  };
 
   const exportar = () => {
     const csv = historialCsv(lista, sucursalDe, nombreIng, (id) => nombreDe(TIPOS_VISITA, id));
@@ -78,24 +116,52 @@ export function Historial({ visitas, onAbrir }: Props) {
           </select>
           <input className="buscar" aria-label="Buscar" placeholder="Buscar folio o sucursal" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <button className="sec" onClick={exportar} disabled={!lista.length}>Exportar a Excel</button>
+          {puedeEliminar && (
+            <button className="peligro" disabled={!elegidas.length} onClick={() => { setAviso(''); setErrorBorrar(''); setPalabra(''); setConfirmar(true); }}>
+              Eliminar seleccionadas ({elegidas.length})
+            </button>
+          )}
         </div>
       </section>
+      {aviso && <p className="okb" role="status">{aviso}</p>}
+
+      <Modal titulo="Eliminar visitas" abierto={confirmar} onCerrar={() => setConfirmar(false)}>
+        <p>Se borrarán <strong>definitivamente</strong> {elegidas.length} visita(s) con su checklist, fallas, fotos, firmas, encuesta, costos y movimientos en la bitácora:</p>
+        <p className="folios-borrar">{elegidas.map((v) => v.folio).join(', ')}</p>
+        {huecos.length > 0 && (
+          <p className="nota">Hay visitas más recientes que {huecos.join(', ')}: esos folios quedarán sin usar para no desordenar los folios reales.
+            Solo se reutilizan los folios del final.</p>
+        )}
+        <label htmlFor="conf-borrar">Para confirmar escribe <strong>ELIMINAR</strong></label>
+        <input id="conf-borrar" autoComplete="off" value={palabra} onChange={(e) => setPalabra(e.target.value)} />
+        {errorBorrar && <div className="err" role="alert">{errorBorrar}</div>}
+        <div className="row acciones">
+          <button className="peligro grow" disabled={palabra.trim().toUpperCase() !== 'ELIMINAR' || borrando} onClick={eliminar}>
+            {borrando ? 'Eliminando…' : 'Eliminar definitivamente'}
+          </button>
+          <button className="sec" onClick={() => setConfirmar(false)}>Cancelar</button>
+        </div>
+      </Modal>
 
       <table className="stack">
         <thead>
           <tr>
+            {puedeEliminar && <th><input type="checkbox" aria-label="Seleccionar todas" checked={todasMarcadas} onChange={marcarTodas} /></th>}
             <th>Folio</th><th>Fecha</th><th>Sucursal</th>{!esIngeniero && <th>Ingeniero</th>}<th>Tipo</th><th>Estado</th>
             <th>Trabajo</th><th>Fallas</th><th>Encuesta</th><th>Total</th><th>Reporte</th>
           </tr>
         </thead>
         <tbody>
-          {lista.length === 0 && <tr><td colSpan={esIngeniero ? 10 : 11} className="mute">Sin visitas con estos filtros.</td></tr>}
+          {lista.length === 0 && <tr><td colSpan={esIngeniero ? 10 : puedeEliminar ? 12 : 11} className="mute">Sin visitas con estos filtros.</td></tr>}
           {lista.map((v) => {
             const s = sucursalDe(v.sucursalId);
             const dur = duracionMin(v);
             const cal = calificacion(v);
             return (
-              <tr key={v.id}>
+              <tr key={v.id} className={marcadas.has(v.id) ? 'marcada' : undefined}>
+                {puedeEliminar && (
+                  <td data-l="Elegir"><input type="checkbox" aria-label={`Seleccionar ${v.folio}`} checked={marcadas.has(v.id)} onChange={() => marcar(v.id)} /></td>
+                )}
                 <td data-l="Folio" className="n folio">{v.folio}</td>
                 <td data-l="Fecha">{fecha(v.fechaProgramada)} {v.horaProgramada}</td>
                 <td data-l="Sucursal">{s.codigo} · {s.nombre}</td>

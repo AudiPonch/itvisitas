@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { dinero, leerDinero, tieneCostos, totalCostos, validarProducto } from './costos';
+import { desgloseCostos, dinero, leerDinero, subtotalCostos, tieneCostos, totalCostos, validarProducto } from './costos';
 
 describe('costos de la visita', () => {
   it('suma Uber, servicio y productos sin errores de redondeo', () => {
-    expect(totalCostos({ uber: 120.1, servicio: 500, productos: [{ id: 1, nombre: 'Fuente', costo: 0.2 }, { id: 2, nombre: 'Cable', costo: 89.9 }] })).toBe(710.2);
+    const c = { uber: 120.1, servicio: 500, productos: [{ id: 1, nombre: 'Fuente', costo: 0.2 }, { id: 2, nombre: 'Cable', costo: 89.9 }] };
+    expect(subtotalCostos(c)).toBe(710.2);
+    expect(totalCostos(c)).toBe(724.62);   // 710.20 + IVA de productos (90.10 × 16 % = 14.42)
     expect(totalCostos(undefined)).toBe(0);
     expect(totalCostos({ uber: 0, servicio: 0, productos: [] })).toBe(0);
+  });
+  it('desglosa subtotal, IVA 16 % solo de productos y total', () => {
+    expect(desgloseCostos({ uber: 134.65, servicio: 900, productos: [{ id: 1, nombre: 'DVR', costo: 1250 }] }))
+      .toEqual({ subtotal: 2284.65, iva: 200, total: 2484.65 });   // IVA solo del DVR
+    expect(desgloseCostos(undefined)).toEqual({ subtotal: 0, iva: 0, total: 0 });
   });
   it('lee lo que se escribe en pesos', () => {
     expect(leerDinero('')).toBe(0);

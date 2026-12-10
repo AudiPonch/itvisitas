@@ -5,11 +5,29 @@ export const COSTOS_VACIOS: Costos = { uber: 0, servicio: 0, productos: [] };
 
 const centavos = (n: number) => Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
 
-/** Suma de Uber + servicio + productos (redondeada a centavos). */
-export function totalCostos(c?: Costos | null): number {
+/** IVA en México. Solo se agrega a los productos (se capturan antes de IVA); Uber y servicio van tal cual. */
+export const IVA = 0.16;
+
+/** Subtotal: Uber + servicio + productos, antes de IVA (redondeado a centavos). */
+export function subtotalCostos(c?: Costos | null): number {
   if (!c) return 0;
   return centavos((c.uber || 0) + (c.servicio || 0) + c.productos.reduce((s, p) => s + (p.costo || 0), 0));
 }
+
+/** Suma de los productos (antes de IVA). */
+export const productosCostos = (c?: Costos | null) => centavos((c?.productos ?? []).reduce((s, p) => s + (p.costo || 0), 0));
+
+/** Subtotal (todo sin IVA), IVA 16 % solo de productos, y total. */
+export function desglose(subtotal: number, productos: number) {
+  const s = centavos(subtotal);
+  const iva = centavos(productos * IVA);
+  return { subtotal: s, iva, total: centavos(s + iva) };
+}
+
+export const desgloseCostos = (c?: Costos | null) => desglose(subtotalCostos(c), productosCostos(c));
+
+/** Total con el IVA de los productos. */
+export const totalCostos = (c?: Costos | null) => desgloseCostos(c).total;
 
 export const totalVisita = (v: Visita) => totalCostos(v.costos);
 

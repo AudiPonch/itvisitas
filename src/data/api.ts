@@ -71,6 +71,8 @@ export interface Api {
 
   /** Reporte en PDF de una visita cerrada. Solo con la base de datos real (lo genera la API en Python). */
   descargarReporte?(visitaId: number): Promise<Blob>;
+  /** Solo Administrador: borra definitivamente visitas (de prueba) y libera su folio si son las últimas. */
+  eliminarVisitas?(ids: number[], actorId: number): Promise<ResultadoEliminarVisitas>;
 
   listarBitacora(): Promise<RegistroBitacora[]>;
   /** Hora del servidor. En producción la devuelve la API; aquí es el reloj local. */
@@ -101,3 +103,11 @@ export const api: Api =
     : origenDatos === 'SQL Server' ? new HttpApi(URL_API!)
       : new MockApi();
 export const usaBaseDeDatos = origenDatos !== null;
+
+export interface ResultadoEliminarVisitas {
+  eliminadas: number;
+  folios: string[];
+  /** false si el servidor no permitió regresar el contador (los folios borrados no se reutilizan). */
+  folioLiberado: boolean;
+  siguienteFolio: string | null;
+}

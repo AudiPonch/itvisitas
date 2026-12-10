@@ -46,6 +46,10 @@ describe('iniciar_trabajo', () => {
     const r = iniciarTrabajo(base(), 7, h('14:00'), h('11:40'));
     expect(r.ok && r.valor.revisarHora).toBe(true);
   });
+  it('C2: unos minutos de diferencia entre relojes no se marcan', () => {
+    const r = iniciarTrabajo(base(), 7, new Date(h('09:15').getTime() + 90_000), h('09:15'));
+    expect(r.ok && r.valor.revisarHora).toBe(false);
+  });
   it('D: otro usuario se rechaza en el paso 2', () => {
     const r = iniciarTrabajo(base(), 12, h('09:15'), h('09:15'));
     expect(r).toEqual({ ok: false, error: 'La visita no está asignada a este usuario' });

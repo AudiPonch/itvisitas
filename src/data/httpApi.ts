@@ -3,7 +3,7 @@
 import type {
   AccionBitacora, CatalogosEditables, ChecklistItem, ElementoCatalogo, ListaFalla, Municipio, OpcionFalla, RegistroBitacora, Sucursal, Usuario, Visita,
 } from '../types';
-import type { Api, NuevaVisita } from './api';
+import type { Api, NuevaVisita, ResultadoEliminarVisitas } from './api';
 import type { FilaImportable } from '../logic/importacion';
 import type { ArchivoSemilla, UsuarioSemilla } from '../logic/semilla';
 
@@ -110,6 +110,9 @@ export class HttpApi implements Api {
     return this.pedir<Visita>('PUT', `/api/visitas/${visita.id}`, { visita, accion, detalle });
   }
 
+  eliminarVisitas(ids: number[]) {
+    return this.pedir<ResultadoEliminarVisitas>('POST', '/api/visitas/eliminar', ids);
+  }
   async descargarReporte(visitaId: number): Promise<Blob> {
     let resp: Response;
     try {

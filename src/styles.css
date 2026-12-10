@@ -340,7 +340,9 @@ h4.sub { margin: 14px 0 6px; font-size: 15px; }
 .costos-form { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .dinero { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--sf); padding-left: 10px; }
 .dinero > span { color: var(--mute); font-weight: 700; }
-.dinero input { border: 0; background: transparent; box-shadow: none; }
+.dinero input { border: 0; background: transparent; box-shadow: none; min-width: 0; }
+.dinero input:focus, .dinero input:focus-visible { outline: none; }
+.dinero:focus-within { outline: 3px solid var(--acc); outline-offset: 2px; }
 .dinero.invalido { border-color: var(--acc); }
 .dinero.corto { flex: 1 1 120px; }
 .agregar-producto > input.grow { flex: 1 1 220px; }
@@ -354,8 +356,19 @@ h4.sub { margin: 14px 0 6px; font-size: 15px; }
 .tabla-costos td { padding: 4px 0; border-bottom: 1px solid var(--line); }
 .tabla-costos td.n { text-align: right; }
 .tabla-costos tr.total td { font-weight: 800; border-bottom: 0; padding-top: 8px; }
+.tabla-costos tr.subtotal td { border-top: 2px solid var(--line); padding-top: 8px; }
+.total-costos { flex-direction: column; align-items: stretch; gap: 4px; }
+.total-costos .linea { display: flex; justify-content: space-between; align-items: baseline; color: var(--mute); }
+.total-costos .linea.gran { color: inherit; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px; }
 /* Enlace con aspecto de botón (Google Calendar) */
 a.boton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none;
   min-height: 44px; padding: 0 16px; border-radius: 10px; font-weight: 600; color: var(--ink); }
 a.boton.sm { min-height: 36px; padding: 0 10px; font-size: 14px; }
 a.boton.full { width: 100%; margin-top: 10px; }
+
+/* Historial: eliminar visitas de prueba (solo Administrador) */
+button.peligro:not(.sec) { background: var(--rojo); color: #fff; border-color: var(--rojo); }
+button.peligro:not(.sec):hover { color: #fff; filter: brightness(1.08); }
+button.peligro:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+tr.marcada td { background: color-mix(in srgb, var(--rojo) 10%, transparent); }
+.folios-borrar { font-family: ui-monospace, monospace; font-weight: 700; word-break: break-word; }
