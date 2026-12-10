@@ -334,3 +334,28 @@ tr.detalle-casos td { background: color-mix(in srgb, var(--amarillo) 6%, transpa
 .historial-filtros { flex-wrap: wrap; gap: 8px; align-items: center; }
 .historial-filtros h2 { margin: 0; min-width: 220px; }
 @media (max-width: 600px) { .historial-filtros select, .historial-filtros button { width: 100%; } }
+
+/* Costos de la visita */
+h4.sub { margin: 14px 0 6px; font-size: 15px; }
+.costos-form { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.dinero { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--sf); padding-left: 10px; }
+.dinero > span { color: var(--mute); font-weight: 700; }
+.dinero input { border: 0; background: transparent; box-shadow: none; }
+.dinero.invalido { border-color: var(--acc); }
+.dinero.corto { flex: 1 1 120px; }
+.agregar-producto > input.grow { flex: 1 1 220px; }
+.lista-productos { list-style: none; padding: 0; margin: 0 0 8px; }
+.lista-productos li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.agregar-producto { gap: 8px; flex-wrap: wrap; }
+.total-costos { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; padding: 10px 14px;
+  border-radius: 12px; background: var(--sf); border: 1px solid var(--line); }
+.total-costos strong { font-size: 22px; font-family: Inter, system-ui, sans-serif; font-weight: 800; }
+.tabla-costos { width: 100%; border-collapse: collapse; }
+.tabla-costos td { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.tabla-costos td.n { text-align: right; }
+.tabla-costos tr.total td { font-weight: 800; border-bottom: 0; padding-top: 8px; }
+/* Enlace con aspecto de botón (Google Calendar) */
+a.boton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none;
+  min-height: 44px; padding: 0 16px; border-radius: 10px; font-weight: 600; color: var(--ink); }
+a.boton.sm { min-height: 36px; padding: 0 10px; font-size: 14px; }
+a.boton.full { width: 100%; margin-top: 10px; }

@@ -307,9 +307,25 @@ SELECT v.id, v.folio, v.sucursal_id, v.ingeniero_id, v.coordinador_id, v.tipo_vi
        CONVERT(nvarchar(40), v.hora_inicio, 127) AS hora_inicio, CONVERT(nvarchar(40), v.hora_fin, 127) AS hora_fin,
        CONVERT(nvarchar(40), v.hora_servidor_inicio, 127) AS hs_inicio, CONVERT(nvarchar(40), v.hora_servidor_fin, 127) AS hs_fin,
        v.revisar_hora, v.bloqueada, v.observaciones, v.checklist, v.fallas, v.evidencias, v.firmas, v.encuesta,
-       s.codigo AS sucursal_codigo, s.marca AS sucursal_marca
+       s.codigo AS sucursal_codigo, s.marca AS sucursal_marca{costos}
 FROM itvisitas.Visita v JOIN itvisitas.Sucursal s ON s.id = v.sucursal_id
 """
+
+_TIENE_COSTOS: bool | None = None
+
+
+def _hay_costos(cur) -> bool:
+    """La columna costos llega con db/visitas_aloha_v1.1_costos.sql; sin ella la API sigue funcionando."""
+    global _TIENE_COSTOS
+    if _TIENE_COSTOS is None:
+        _TIENE_COSTOS = cur.execute("SELECT COL_LENGTH(N'itvisitas.Visita', N'costos')").fetchone()[0] is not None
+        if not _TIENE_COSTOS:
+            print("Aviso: falta la columna itvisitas.Visita.costos; ejecuta db/visitas_aloha_v1.1_costos.sql para guardar costos.", flush=True)
+    return _TIENE_COSTOS
+
+
+def _sel_visita(cur) -> str:
+    return _SEL_VISITA.format(costos=", v.costos" if _hay_costos(cur) else ", NULL AS costos")
 
 
 def _json(texto, defecto):
@@ -341,22 +357,24 @@ def _visita(f: dict, con_fotos: bool) -> dict:
             v[clave] = _iso(f[col])
     if f["encuesta"]:
         v["encuesta"] = _json(f["encuesta"], None)
+    if f.get("costos"):
+        v["costos"] = _json(f["costos"], None)
     return v
 
 
 def listar_visitas(cur, ingeniero_id: int | None) -> list[dict]:
-    sql = _SEL_VISITA + (" WHERE v.ingeniero_id = ?" if ingeniero_id else "") + " ORDER BY v.fecha_programada, v.hora_programada"
+    sql = _sel_visita(cur) + (" WHERE v.ingeniero_id = ?" if ingeniero_id else "") + " ORDER BY v.fecha_programada, v.hora_programada"
     filas = _filas(cur.execute(sql, ingeniero_id) if ingeniero_id else cur.execute(sql))
     return [_visita(f, con_fotos=False) for f in filas]  # las fotos se mandan solo al abrir una visita
 
 
 def obtener_visita(cur, vid: int) -> dict | None:
-    f = _filas(cur.execute(_SEL_VISITA + " WHERE v.id = ?", vid))
+    f = _filas(cur.execute(_sel_visita(cur) + " WHERE v.id = ?", vid))
     return _visita(f[0], con_fotos=True) if f else None
 
 
 def _fila_visita(cur, vid: int) -> dict | None:
-    f = _filas(cur.execute(_SEL_VISITA + " WHERE v.id = ?", vid))
+    f = _filas(cur.execute(_sel_visita(cur) + " WHERE v.id = ?", vid))
     return f[0] if f else None
 
 
@@ -367,6 +385,24 @@ def crear_visita(cur, d: dict, actor: int) -> dict:
     v = obtener_visita(cur, vid)
     bitacora(cur, "visita", vid, actor, "alta", f"{v['folio']} · programada {d['fechaProgramada']} {d['horaProgramada']}")
     return v
+
+
+def _costos(c) -> str | None:
+    """Valida y normaliza los costos (pesos, sin negativos, centavos)."""
+    if not c:
+        return None
+    def num(x, nombre):
+        try:
+            n = round(float(x or 0), 2)
+        except (TypeError, ValueError):
+            raise ErrorNegocio(f"El costo de {nombre} no es un número.")
+        if n < 0:
+            raise ErrorNegocio(f"El costo de {nombre} no puede ser negativo.")
+        return n
+    productos = [{"id": p.get("id"), "nombre": str(p.get("nombre", "")).strip()[:120], "costo": num(p.get("costo"), p.get("nombre", "un producto"))}
+                 for p in (c.get("productos") or []) if str(p.get("nombre", "")).strip()]
+    limpio = {"uber": num(c.get("uber"), "Uber"), "servicio": num(c.get("servicio"), "servicio"), "productos": productos}
+    return json.dumps(limpio, ensure_ascii=False) if (limpio["uber"] or limpio["servicio"] or productos) else None
 
 
 def _nombres_pasos(cur) -> dict[int, str]:
@@ -398,6 +434,8 @@ def guardar_visita(cur, v: dict, fila: dict) -> None:
         1 if v.get("revisarHora") else 0, 1 if v.get("bloqueada") else 0, v.get("observaciones"),
         dump(checklist), dump(v.get("fallas")), dump(evidencias), dump(v.get("firmas")), dump(v.get("encuesta")), v["id"],
     )
+    if _hay_costos(cur):
+        cur.execute("UPDATE itvisitas.Visita SET costos=? WHERE id=?", _costos(v.get("costos")), v["id"])
 
 
 def listar_bitacora(cur, limite: int = 500) -> list[dict]:

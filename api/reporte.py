@@ -62,6 +62,15 @@ def numero(n: float | None) -> str:
     return str(int(r)) if r == int(r) else f"{r:.1f}"
 
 
+def total_costos(c: dict | None) -> float:
+    c = c or {}
+    return round((c.get("uber") or 0) + (c.get("servicio") or 0) + sum(p.get("costo") or 0 for p in c.get("productos") or []), 2)
+
+
+def dinero(n: float) -> str:
+    return f"${n:,.2f}"
+
+
 def _bytes_imagen(data_url: str | None) -> bytes | None:
     if not data_url or not data_url.startswith("data:") or "," not in data_url:
         return None
@@ -142,9 +151,10 @@ def generar_pdf(v: dict) -> bytes:
     par("Sucursal", f"{v['sucursal']['codigo']} · {v['sucursal']['nombre']} ({v['sucursal']['marca']})")
     par("Tipo de visita", v.get("tipo", ""))
     par("Ingeniero", v.get("ingeniero", ""))
-    par("Asignó", v.get("coordinador", ""))
     par("Programada", f"{fecha_larga(v['fechaProgramada'])}, {v['horaProgramada']} h")
-    par("Trabajo", f"{hora(v.get('horaInicio'))} a {hora(v.get('horaFin'))} h" + (f" · {dur} min" if dur is not None else ""))
+    inicio = _local(v.get("horaInicio"))
+    dia = f"{fecha_larga(inicio.strftime('%Y-%m-%d'))}, " if inicio else ""
+    par("Trabajo", f"{dia}{hora(v.get('horaInicio'))} a {hora(v.get('horaFin'))} h" + (f" · {dur} min" if dur is not None else ""))
     if v.get("revisarHora"):
         par("Nota", "La hora del celular no coincidió con la del servidor; revisar.")
 
@@ -184,6 +194,22 @@ def generar_pdf(v: dict) -> bytes:
         titulo("Observaciones")
         pdf.set_font("Helvetica", "", 10)
         pdf.multi_cell(ancho, 6, _t(v["observaciones"]), new_x="LMARGIN", new_y="NEXT")
+
+    # --- Costos
+    c = v.get("costos") or {}
+    productos = c.get("productos") or []
+    titulo("Costos", espacio=8 * (3 + len(productos)) + 12)
+    filas = [("Uber", c.get("uber") or 0), ("Servicio", c.get("servicio") or 0)] + [(p.get("nombre", ""), p.get("costo") or 0) for p in productos]
+    pdf.set_font("Helvetica", "", 10)
+    for nombre, monto in filas:
+        pdf.cell(ancho - 40, 6.5, _t(nombre))
+        pdf.cell(40, 6.5, dinero(monto), align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_draw_color(200, 200, 200)
+    pdf.line(pdf.l_margin, pdf.get_y() + 1, pdf.w - pdf.r_margin, pdf.get_y() + 1)
+    pdf.ln(2)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(ancho - 40, 7, "Total")
+    pdf.cell(40, 7, dinero(total_costos(c)), align="R", new_x="LMARGIN", new_y="NEXT")
 
     # --- Fotos (3 por renglón)
     fotos = [(e.get("momento"), _bytes_imagen(e.get("imagen"))) for e in v.get("evidencias") or []]

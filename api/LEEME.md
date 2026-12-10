@@ -67,6 +67,10 @@ Cada visita cerrada se puede descargar en PDF (datos, checklist, fallas, fotos, 
 **Historial**, **Calendario** o la pantalla del ingeniero. Lo genera la API: `GET /api/visitas/{id}/reporte.pdf`.
 El ingeniero solo descarga los de sus visitas. Necesita `fpdf2` y `tzdata` (vienen en requirements.txt).
 
+## 7b. Costos de la visita (v1.1)
+Ejecuta una vez `db\visitas_aloha_v1.1_costos.sql` en Management Studio: agrega la columna `costos` (JSON) a
+`itvisitas.Visita`. Sin ella la API funciona igual, pero los costos no se guardan (lo avisa en `logs\api.log`).
+
 ## 8. Fotos en Google Drive (opcional)
 Las fotos se guardan en Drive con la misma estructura de carpetas: `PP/PP001/2026/12/2026-12-08_F0000001/antes_01.jpg`.
 1. En Google Cloud crea una **cuenta de servicio**, activa la **Google Drive API** y descarga su llave JSON.

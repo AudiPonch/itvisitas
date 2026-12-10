@@ -146,7 +146,7 @@ export default function App() {
         {!cargado ? <Cargando compacto /> : (
           <>
             {pestana === 'visitas' && (abierta === null ? (
-              <div className="phone"><MisVisitas usuario={usuario} visitas={visitas} onAbrir={setAbierta} /></div>
+              <div className="phone"><MisVisitas usuario={usuario} visitas={visitas} onAbrir={setAbierta} onCambio={recargar} /></div>
             ) : (
               <DetalleVisita key={abierta} visitaId={abierta} usuario={usuario} onVolver={() => { setAbierta(null); recargar(); }} onCambio={recargar} />
             ))}

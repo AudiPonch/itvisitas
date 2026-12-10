@@ -1,17 +1,20 @@
 import { Chip } from '../../components/Chip';
 import { nombreDe, TIPOS_VISITA } from '../../data/catalogos';
 import { useDatos } from '../../data/DatosContext';
+import { dinero, totalVisita } from '../../logic/costos';
 import { fechaCorta, HOY } from '../../logic/formato';
+import { NuevaVisita } from './NuevaVisita';
 import type { Usuario, Visita } from '../../types';
 
 interface Props {
   usuario: Usuario;
   visitas: Visita[];
   onAbrir: (id: number) => void;
+  onCambio: () => void;
 }
 
 /** Pantalla inicial del ingeniero: sus visitas de hoy primero. */
-export function MisVisitas({ usuario, visitas, onAbrir }: Props) {
+export function MisVisitas({ usuario, visitas, onAbrir, onCambio }: Props) {
   const { sucursalDe } = useDatos();
   const mias = visitas
     .filter((v) => v.ingenieroId === usuario.id && v.estado !== 'Cancelada')
@@ -23,10 +26,10 @@ export function MisVisitas({ usuario, visitas, onAbrir }: Props) {
     ['Anteriores', mias.filter((v) => v.fechaProgramada < HOY).reverse()],
   ];
 
-  if (!mias.length) return <p className="mute">No tienes visitas asignadas.</p>;
-
   return (
     <>
+      <NuevaVisita usuario={usuario} onCreada={onCambio} />
+      {!mias.length && <p className="mute">No tienes visitas asignadas.</p>}
       {grupos.map(([titulo, lista]) =>
         lista.length ? (
           <section key={titulo}>
@@ -41,6 +44,7 @@ export function MisVisitas({ usuario, visitas, onAbrir }: Props) {
                     <br />
                     <span className="mute">
                       {v.folio} · {s.codigo} · {nombreDe(TIPOS_VISITA, v.tipoVisitaId)} · {fechaCorta(v.fechaProgramada)}
+                      {totalVisita(v) ? ` · Total ${dinero(totalVisita(v))}` : ''}
                     </span>
                   </span>
                   <Chip estado={v.estado} />

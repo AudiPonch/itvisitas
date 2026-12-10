@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { BotonPdf, guardarArchivo } from '../components/BotonPdf';
+import { BotonCalendario } from '../components/BotonCalendario';
 import { Chip } from '../components/Chip';
 import { nombreDe, TIPOS_VISITA } from '../data/catalogos';
 import { useDatos } from '../data/DatosContext';
+import { dinero, totalVisita } from '../logic/costos';
 import { fechaLocal, hora, numero } from '../logic/formato';
 import {
   calificacion, ESTADOS_FILTRO, filtrarHistorial, historialCsv, PERIODOS, resumenHistorial, type FiltroEstado, type Periodo,
@@ -56,6 +58,7 @@ export function Historial({ visitas, onAbrir }: Props) {
         <div><strong>{r.fallas}</strong><small>Fallas atendidas</small></div>
         <div><strong>{numero(r.duracionProm)}</strong><small>Duración prom. (min)</small></div>
         <div><strong>{numero(r.satisfaccionProm)}</strong><small>Satisfacción prom. (1–5)</small></div>
+        <div><strong>{dinero(r.costoTotal)}</strong><small>Costo total</small></div>
       </div>
 
       <section className="card filtros-card">
@@ -82,11 +85,11 @@ export function Historial({ visitas, onAbrir }: Props) {
         <thead>
           <tr>
             <th>Folio</th><th>Fecha</th><th>Sucursal</th>{!esIngeniero && <th>Ingeniero</th>}<th>Tipo</th><th>Estado</th>
-            <th>Trabajo</th><th>Fallas</th><th>Encuesta</th><th>Reporte</th>
+            <th>Trabajo</th><th>Fallas</th><th>Encuesta</th><th>Total</th><th>Reporte</th>
           </tr>
         </thead>
         <tbody>
-          {lista.length === 0 && <tr><td colSpan={esIngeniero ? 9 : 10} className="mute">Sin visitas con estos filtros.</td></tr>}
+          {lista.length === 0 && <tr><td colSpan={esIngeniero ? 10 : 11} className="mute">Sin visitas con estos filtros.</td></tr>}
           {lista.map((v) => {
             const s = sucursalDe(v.sucursalId);
             const dur = duracionMin(v);
@@ -102,11 +105,14 @@ export function Historial({ visitas, onAbrir }: Props) {
                 <td data-l="Trabajo" className="n">{v.horaInicio ? `${hora(v.horaInicio)} → ${hora(v.horaFin)}` : '—'}{dur !== null ? ` · ${dur} min` : ''}</td>
                 <td data-l="Fallas" title={v.fallas.map((f) => f.problema).join(', ')}>{v.fallas.length || '—'}</td>
                 <td data-l="Encuesta">{cal === null ? <span className="mute">—</span> : `${numero(cal)} / 5`}</td>
+                <td data-l="Total" className="n" title={v.costos ? `Uber ${dinero(v.costos.uber)} · Servicio ${dinero(v.costos.servicio)} · Productos ${v.costos.productos.length}` : ''}>
+                  {totalVisita(v) ? dinero(totalVisita(v)) : <span className="mute">—</span>}
+                </td>
                 <td data-l="Reporte">
                   <div className="row">
                     {onAbrir && <button className="sec sm" onClick={() => onAbrir(v.id)}>Ver</button>}
                     <BotonPdf visita={v} />
-                    {v.estado !== 'Cerrada' && !onAbrir && <span className="mute">—</span>}
+                    <BotonCalendario visita={v} texto="Calendar" />
                   </div>
                 </td>
               </tr>
@@ -114,7 +120,7 @@ export function Historial({ visitas, onAbrir }: Props) {
           })}
         </tbody>
       </table>
-      <p className="nota">El PDF de cada visita cerrada incluye checklist, fallas, fotos, firmas y encuesta. «Exportar a Excel» descarga la lista que ves, con los filtros aplicados.</p>
+      <p className="nota">El PDF de cada visita cerrada incluye checklist, fallas, fotos, firmas, encuesta y costos. «Exportar a Excel» descarga la lista que ves, con los filtros aplicados.</p>
     </>
   );
 }

@@ -8,7 +8,7 @@ const base = (p: Partial<Visita>): Visita => ({
   horaProgramada: '09:00', estado: 'Cerrada', revisarHora: false, bloqueada: true, checklist: {}, fallas: [], evidencias: [], firmas: {}, ...p,
 });
 const visitas: Visita[] = [
-  base({ id: 1, folio: 'F0000001', horaInicio: '2026-12-02T15:00:00Z', horaFin: '2026-12-02T15:40:00Z', encuesta: { calificaciones: [5, 4, 5, 5, 5], contestadaEn: '' },
+  base({ id: 1, folio: 'F0000001', costos: { uber: 120.5, servicio: 500, productos: [{ id: 1, nombre: 'Fuente', costo: 650 }] }, horaInicio: '2026-12-02T15:00:00Z', horaFin: '2026-12-02T15:40:00Z', encuesta: { calificaciones: [5, 4, 5, 5, 5], contestadaEn: '' },
     fallas: [{ id: 1, problemaId: 1, opcionIds: [1], causaFallaId: 1, problema: 'Hardware', opciones: ['CPU'], causa: 'Polvo', solucion: 'Limpieza, "a fondo"' }] }),
   base({ id: 2, folio: 'F0000002', fechaProgramada: '2026-11-20', ingenieroId: 8, sucursalId: 2, horaInicio: '2026-11-20T15:00:00Z', horaFin: '2026-11-20T16:00:00Z' }),
   base({ id: 3, folio: 'F0000003', fechaProgramada: '2026-12-10', estado: 'Programada', bloqueada: false }),
@@ -37,7 +37,7 @@ describe('historial', () => {
   });
 
   it('resume duración, satisfacción y fallas de las cerradas', () => {
-    expect(resumenHistorial(visitas)).toEqual({ total: 4, cerradas: 2, canceladas: 1, fallas: 1, duracionProm: 50, satisfaccionProm: 4.8 });
+    expect(resumenHistorial(visitas)).toEqual({ total: 4, cerradas: 2, canceladas: 1, fallas: 1, duracionProm: 50, satisfaccionProm: 4.8, costoTotal: 1270.5 });
   });
 
   it('exporta a CSV con BOM y comillas donde hace falta', () => {
@@ -45,6 +45,6 @@ describe('historial', () => {
     const [enc, fila] = csv.replace('﻿', '').trim().split('\r\n');
     expect(csv.startsWith('﻿')).toBe(true);
     expect(enc.split(',')[0]).toBe('Folio');
-    expect(fila).toBe('F0000001,2026-12-02,09:00,PP-014,Pollo Pepe Chapalita,Ariel García,Preventivo,Cerrada,40,1,"Hardware (CPU): Limpieza, ""a fondo""",4.8,,');
+    expect(fila).toBe('F0000001,2026-12-02,09:00,PP-014,Pollo Pepe Chapalita,Ariel García,Preventivo,Cerrada,40,1,"Hardware (CPU): Limpieza, ""a fondo""",4.8,,,120.5,500,Fuente ($650),650,1270.5');
   });
 });

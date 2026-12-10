@@ -7,6 +7,7 @@ Arrancar (dentro de la carpeta api, con el entorno activado):
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -277,8 +278,21 @@ def visita(vid: int, s: dict = Depends(sesion)):
 
 
 @app.post("/api/visitas")
-def crear_visita(d: dict, s: dict = Depends(GESTION)):
+def crear_visita(d: dict, s: dict = Depends(sesion)):
+    """Coordinación asigna a cualquier ingeniero; el ingeniero solo se programa a sí mismo."""
+    if s["rol"] == "Ingeniero":
+        if int(d.get("ingenieroId") or 0) != s["uid"]:
+            raise HTTPException(403, "Solo puedes programar visitas para ti.")
+        d = {**d, "coordinadorId": s["uid"]}
+    elif s["rol"] not in ("Administrador", "Coordinador"):
+        raise HTTPException(403, "No tienes permiso para esta acción.")
+    ahora = datetime.now(reporte._MX).strftime("%Y-%m-%d %H:%M")
+    if f"{d.get('fechaProgramada', '')} {d.get('horaProgramada', '')}" < ahora:
+        raise HTTPException(400, "Esa fecha y hora ya pasaron: elige un horario posterior.")
     with r.conexion() as cur:
+        suc = cur.execute("SELECT activo FROM itvisitas.Sucursal WHERE id = ?", d.get("sucursalId")).fetchone()
+        if not suc or not suc[0]:
+            raise HTTPException(400, "La sucursal no existe o está dada de baja.")
         return r.crear_visita(cur, d, s["uid"])
 
 

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { BotonCalendario } from '../../components/BotonCalendario';
 import { Cargando } from '../../components/Cargando';
+import { CostosForm } from '../../components/Costos';
 import { Chip } from '../../components/Chip';
 import { PhotoInput } from '../../components/PhotoInput';
 import { SignaturePad } from '../../components/SignaturePad';
@@ -144,6 +146,7 @@ export function DetalleVisita({ visitaId, usuario, onVolver, onCambio }: Props) 
           <>
             <button className="pri full" onClick={iniciar} disabled={ocupado}>Iniciar trabajo</button>
             <p className="mute">Registra la hora de inicio con el reloj del celular.</p>
+            <BotonCalendario visita={visita} texto="Agregar a Google Calendar" clase="sec full" />
           </>
         ) : (
           <p className="mute">Esta visita está asignada a otro ingeniero.</p>
@@ -251,6 +254,11 @@ export function DetalleVisita({ visitaId, usuario, onVolver, onCambio }: Props) 
           value={visita.observaciones ?? ''}
           onChange={(e) => editar({ observaciones: e.target.value })}
         />
+      </section>
+
+      <section className="card">
+        <h3>Costos</h3>
+        <CostosForm costos={visita.costos} onCambio={(costos) => editar({ costos })} />
       </section>
 
       <section className="card">

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePopover } from '../../components/usePopover';
+import { BotonCalendario } from '../../components/BotonCalendario';
 import { BotonPdf } from '../../components/BotonPdf';
 import { Chip } from '../../components/Chip';
 import { DatePicker } from '../../components/DatePicker';
@@ -8,6 +9,7 @@ import { Modal } from '../../components/Modal';
 import { api } from '../../data/api';
 import { nombreDe, TIPOS_VISITA } from '../../data/catalogos';
 import { useDatos } from '../../data/DatosContext';
+import { dinero, totalVisita } from '../../logic/costos';
 import { fechaCorta, fechaLocal, hora, horaMinima, numero, siguienteHorario, yaPaso } from '../../logic/formato';
 import { cancelar, duracionMin, promedio, reprogramar } from '../../logic/reglas';
 import type { EstadoVisita, Sucursal, Usuario, Visita } from '../../types';
@@ -25,7 +27,7 @@ const PENDIENTES: EstadoVisita[] = ['Programada', 'Reprogramada', 'En curso'];
 const sinAcentos = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** Sucursal con buscador propio (mismo diseño que la app): se escribe el código o parte del nombre y se elige. */
-function BuscaSucursal({ valor, opciones, onCambio }: { valor: number; opciones: Sucursal[]; onCambio: (id: number) => void }) {
+export function BuscaSucursal({ valor, opciones, onCambio }: { valor: number; opciones: Sucursal[]; onCambio: (id: number) => void }) {
   const etiqueta = (s: Sucursal) => `${s.codigo} · ${s.nombre}`;
   const actual = opciones.find((s) => s.id === valor);
   const [texto, setTexto] = useState(actual ? etiqueta(actual) : '');
@@ -95,13 +97,13 @@ function BuscaSucursal({ valor, opciones, onCambio }: { valor: number; opciones:
 type Dialogo = { tipo: 'reprogramar' | 'cancelar'; visita: Visita } | null;
 
 /** Horario inicial al asignar: hoy a las 09:00 o, si ya pasó, el siguiente horario libre. */
-function horarioInicial() {
+export function horarioInicial() {
   const hoy = fechaLocal();
   return yaPaso(hoy, '09:00') ? siguienteHorario() : { fecha: hoy, hora: '09:00' };
 }
 
 /** Al cambiar la fecha: si es hoy y la hora elegida ya pasó, se recorre al siguiente horario libre. */
-function ajustarHora(fecha: string, horaActual: string) {
+export function ajustarHora(fecha: string, horaActual: string) {
   if (!yaPaso(fecha, horaActual)) return horaActual;
   const s = siguienteHorario();
   return s.fecha === fecha ? s.hora : horaActual;
@@ -246,10 +248,10 @@ export function Calendario({ usuario, visitas, onCambio, ingenieroInicial }: Pro
 
       <table className="stack">
         <thead>
-          <tr><th>Folio</th><th>Fecha</th><th>Sucursal</th><th>Ingeniero</th><th>Tipo</th><th>Estado</th><th>Inicio → fin</th><th>Acciones</th></tr>
+          <tr><th>Folio</th><th>Fecha</th><th>Sucursal</th><th>Ingeniero</th><th>Tipo</th><th>Estado</th><th>Inicio → fin</th><th>Total</th><th>Acciones</th></tr>
         </thead>
         <tbody>
-          {lista.length === 0 && <tr><td colSpan={8} className="mute">Sin casos que coincidan.</td></tr>}
+          {lista.length === 0 && <tr><td colSpan={9} className="mute">Sin casos que coincidan.</td></tr>}
           {lista.map((v) => {
             const editable = v.estado === 'Programada' || v.estado === 'Reprogramada';
             const dur = duracionMin(v);
@@ -262,6 +264,7 @@ export function Calendario({ usuario, visitas, onCambio, ingenieroInicial }: Pro
                 <td data-l="Tipo">{nombreDe(TIPOS_VISITA, v.tipoVisitaId)}</td>
                 <td data-l="Estado"><Chip estado={v.estado} />{v.motivo && <><br /><span className="mute">{v.motivo}</span></>}</td>
                 <td data-l="Inicio → fin" className="n">{hora(v.horaInicio)} → {hora(v.horaFin)}{dur !== null ? ` · ${dur} min` : ''}</td>
+                <td data-l="Total" className="n">{totalVisita(v) ? dinero(totalVisita(v)) : <span className="mute">—</span>}</td>
                 <td data-l="Acciones">
                   {editable ? (
                     <div className="row">
@@ -273,6 +276,7 @@ export function Calendario({ usuario, visitas, onCambio, ingenieroInicial }: Pro
                       }}>Editar</button>
                       <button className="sec sm" onClick={() => abrirDialogo('reprogramar', v)}>Reprogramar</button>
                       <button className="sec sm" onClick={() => abrirDialogo('cancelar', v)}>Cancelar</button>
+                      <BotonCalendario visita={v} texto="Calendar" />
                     </div>
                   ) : v.estado === 'Cerrada' && api.descargarReporte ? (
                     <BotonPdf visita={v} />

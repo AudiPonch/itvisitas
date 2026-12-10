@@ -2,6 +2,7 @@
 import type { EstadoVisita, Visita } from '../types';
 import { duracionMin, promedio } from './reglas';
 import { fechaLocal } from './formato';
+import { totalVisita } from './costos';
 
 export type Periodo = 'mes' | 'mesAnterior' | 'tresMeses' | 'anio' | 'todo';
 export type FiltroEstado = 'todas' | 'cerradas' | 'pendientes' | 'canceladas';
@@ -69,6 +70,7 @@ export function resumenHistorial(lista: Visita[]) {
     cerradas: cerradas.length,
     canceladas: lista.filter((v) => v.estado === 'Cancelada').length,
     fallas: cerradas.reduce((n, v) => n + v.fallas.length, 0),
+    costoTotal: Math.round(lista.reduce((n, v) => n + totalVisita(v), 0) * 100) / 100,
     duracionProm: promedio(durs),
     satisfaccionProm: promedio(cals),
   };
@@ -84,7 +86,8 @@ export function historialCsv(
   lista: Visita[], sucursal: (id: number) => { codigo: string; nombre: string }, ingeniero: (id: number) => string,
   tipo: (id: number) => string,
 ): string {
-  const enc = ['Folio', 'Fecha', 'Hora', 'Código', 'Sucursal', 'Ingeniero', 'Tipo', 'Estado', 'Duración (min)', 'Fallas', 'Detalle de fallas', 'Satisfacción (1-5)', 'Comentario', 'Motivo'];
+  const enc = ['Folio', 'Fecha', 'Hora', 'Código', 'Sucursal', 'Ingeniero', 'Tipo', 'Estado', 'Duración (min)', 'Fallas', 'Detalle de fallas', 'Satisfacción (1-5)', 'Comentario', 'Motivo',
+    'Costo Uber', 'Costo servicio', 'Productos', 'Costo productos', 'Total'];
   const filas = lista.map((v) => {
     const s = sucursal(v.sucursalId);
     const cal = calificacion(v);
@@ -93,6 +96,8 @@ export function historialCsv(
       duracionMin(v) ?? '', v.fallas.length,
       v.fallas.map((f) => `${f.problema}${f.opciones.length ? ` (${f.opciones.join(', ')})` : ''}: ${f.solucion}`).join(' | '),
       cal === null ? '' : Math.round(cal * 10) / 10, v.encuesta?.comentario ?? '', v.motivo ?? '',
+      v.costos?.uber ?? 0, v.costos?.servicio ?? 0, (v.costos?.productos ?? []).map((p) => `${p.nombre} ($${p.costo})`).join(' | '),
+      Math.round((v.costos?.productos ?? []).reduce((n, p) => n + p.costo, 0) * 100) / 100, totalVisita(v),
     ].map(celda).join(',');
   });
   return '﻿' + [enc.join(','), ...filas].join('\r\n') + '\r\n';

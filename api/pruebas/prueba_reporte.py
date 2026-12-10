@@ -17,6 +17,7 @@ v = {
     "observaciones": "Sin novedad", "evidencias": [{"momento": "antes", "imagen": PNG}, {"momento": "despues", "imagen": "data:image/jpeg;base64,xx"}],
     "firmas": {"ingeniero": {"nombre": "Ariel", "puesto": "", "imagen": PNG}, "receptor": {"nombre": "María", "puesto": "Gerente", "imagen": PNG}},
     "encuesta": {"calificaciones": [5, 4, 5, 5, 4], "comentario": "¡Gracias!"},
+    "costos": {"uber": 120.5, "servicio": 500, "productos": [{"id": 1, "nombre": "Fuente de poder", "costo": 650}]},
 }
 pdf = reporte.generar_pdf(v)
 assert pdf.startswith(b"%PDF") and len(pdf) > 2000, len(pdf)
@@ -24,4 +25,8 @@ assert pdf.startswith(b"%PDF") and len(pdf) > 2000, len(pdf)
 assert reporte.generar_pdf({**v, "encuesta": None, "evidencias": [], "firmas": {}, "fallas": []}).startswith(b"%PDF")
 assert reporte.duracion_min(v) == 45 and reporte.numero(reporte.promedio(v)) == "4.6"
 assert reporte.hora("2026-12-08T22:35:00Z") == "16:35"   # hora de México
+assert reporte.total_costos(v["costos"]) == 1270.5 and reporte.dinero(1270.5) == "$1,270.50"
+assert reporte.total_costos(None) == 0
+# Sin costos capturados: el PDF sale con todo en $0.00
+assert reporte.generar_pdf({**v, "costos": None}).startswith(b"%PDF")
 print("reporte PDF ok")

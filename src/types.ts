@@ -131,6 +131,21 @@ export interface Visita {
   firmas: { ingeniero?: Firma; receptor?: Firma };
   encuesta?: Encuesta;
   observaciones?: string;
+  /** Gastos de la visita (pesos). El total se calcula: uber + servicio + productos. */
+  costos?: Costos;
+}
+
+/** Producto que se cambió o instaló en la visita, con su costo. */
+export interface ProductoCosto {
+  id: number;
+  nombre: string;
+  costo: number;
+}
+
+export interface Costos {
+  uber: number;
+  servicio: number;
+  productos: ProductoCosto[];
 }
 
 export type AccionBitacora = 'alta' | 'cambio' | 'baja' | 'inicio' | 'cierre' | 'reprogramacion';

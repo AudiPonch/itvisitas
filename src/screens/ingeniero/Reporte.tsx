@@ -1,4 +1,5 @@
 import { BotonPdf } from '../../components/BotonPdf';
+import { CostosResumen } from '../../components/Costos';
 import { numero } from '../../logic/formato';
 import { duracionMin, promedio } from '../../logic/reglas';
 import { textoFalla } from '../../logic/catalogosFallas';
@@ -23,6 +24,8 @@ export function Reporte({ visita }: { visita: Visita }) {
           <p key={f.id} className="linea">{textoFalla(f)}: {f.solucion}{f.tiempoMin ? ` (${f.tiempoMin} min)` : ''}</p>
         ))}
         {visita.observaciones && <p className="linea">Observaciones: {visita.observaciones}</p>}
+        <h4 className="sub">Costos</h4>
+        <CostosResumen costos={visita.costos} />
         <div className="row firmas-rep">
           {ingeniero && (
             <figure>

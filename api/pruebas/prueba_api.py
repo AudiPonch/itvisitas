@@ -21,8 +21,12 @@ USUARIOS = {
 }
 VISITAS = {5: {"id": 5, "ingeniero_id": 8, "bloqueada": False}, 6: {"id": 6, "ingeniero_id": 7, "bloqueada": True}}
 llamadas = []
+SUCURSAL_ACTIVA = {"valor": 1}
+class CurFalso:
+    def execute(self, sql, *a): return self
+    def fetchone(self): return (SUCURSAL_ACTIVA["valor"],)
 @contextmanager
-def conexion(): yield "cur"
+def conexion(): yield CurFalso()
 r.conexion = conexion
 r.usuario_por_correo = lambda cur, c: USUARIOS.get(c.strip().lower())
 r.usuario_por_id = lambda cur, i: next((u for u in USUARIOS.values() if u["id"] == i), None)
@@ -48,8 +52,15 @@ assert cli.get("/api/visitas").status_code == 401
 assert cli.get("/api/visitas", headers=L).json() == [{"filtro": 7}]   # ingeniero: solo las suyas
 assert cli.get("/api/visitas", headers=A).json() == [{"filtro": None}]
 assert cli.get("/api/visitas/5", headers=L).status_code == 403        # de otro ingeniero
-assert cli.post("/api/visitas", headers=L, json={}).status_code == 403  # ingeniero no asigna
-assert cli.post("/api/visitas", headers=A, json={}).json()["folio"] == "F0000009"
+NUEVA = {"sucursalId": 3, "tipoVisitaId": 1, "fechaProgramada": "2099-01-15", "horaProgramada": "10:00"}
+assert cli.post("/api/visitas", headers=L, json={**NUEVA, "ingenieroId": 8}).status_code == 403   # ingeniero: no a otro
+res = cli.post("/api/visitas", headers=L, json={**NUEVA, "ingenieroId": 7})                         # ingeniero: a sí mismo
+assert res.status_code == 200 and res.json()["folio"] == "F0000009", res.text
+assert cli.post("/api/visitas", headers=A, json={**NUEVA, "ingenieroId": 8}).json()["folio"] == "F0000009"
+assert cli.post("/api/visitas", headers=A, json={**NUEVA, "ingenieroId": 8, "fechaProgramada": "2020-01-01"}).status_code == 400  # ya pasó
+SUCURSAL_ACTIVA["valor"] = 0
+assert cli.post("/api/visitas", headers=A, json={**NUEVA, "ingenieroId": 8}).status_code == 400   # sucursal de baja
+SUCURSAL_ACTIVA["valor"] = 1
 assert cli.put("/api/visitas/6", headers=L, json={"visita": {}, "accion": "cierre", "detalle": "x"}).status_code == 409  # bloqueada
 VISITAS[6]["bloqueada"] = False
 assert cli.put("/api/visitas/6", headers=L, json={"visita": {}, "accion": "baja", "detalle": "x"}).status_code == 403

@@ -17,13 +17,16 @@ class Cur:
     def execute(s, sql, *a):
         s.sql.append((sql, a)); return s
     def fetchall(s): return [(12, "Limpieza de equipos POS"), (13, "Prueba de red")]
+    def fetchone(s): return (8,)  # COL_LENGTH: la columna costos existe
 cur = Cur()
 png = "data:image/jpeg;base64," + base64.b64encode(b"jpg").decode()
 v["checklist"] = {"12": True, "13": False}
 v["evidencias"] = [{"id": 1, "momento": "antes", "imagen": png, "tomadaEn": "t"}, {"id": 2, "momento": "antes", "imagen": png, "tomadaEn": "t"},
                    {"id": 3, "momento": "despues", "imagen": "", "ruta": "PP/PP-001/2026/12/2026-12-03_F0000006/despues_01.jpg", "tomadaEn": "t"}]
+v["costos"] = {"uber": 100, "servicio": 0, "productos": []}
 r.guardar_visita(cur, v, fila)
-sql, args = cur.sql[-1]
+sql, args = [x for x in cur.sql if "estado=?" in x[0]][-1]
+assert cur.sql[-1][0].startswith("UPDATE itvisitas.Visita SET costos=?") and json.loads(cur.sql[-1][1][0])["uber"] == 100
 assert "UPDATE itvisitas.Visita" in sql and args[-1] == 6
 chk, fallas, evid = json.loads(args[14]), json.loads(args[15]), json.loads(args[16])
 assert chk == [{"pasoId": 12, "paso": "Limpieza de equipos POS", "cumplido": True}, {"pasoId": 13, "paso": "Prueba de red", "cumplido": False}], chk
@@ -31,3 +34,15 @@ assert [e["ruta"] for e in evid] == ["PP/PP-001/2026/12/2026-12-03_F0000006/ante
 assert all("imagen" not in e for e in evid)  # la foto no va a la base, solo su ruta
 assert args[2] == "Correctivo" and args[7] == "2026-12-03T15:01:02Z" and args[6] is None
 print("conversión de visitas ok")
+
+# Costos: se validan y normalizan
+import repositorio as r2, json as js
+assert r2._costos(None) is None and r2._costos({"uber": 0, "servicio": 0, "productos": []}) is None
+c = js.loads(r2._costos({"uber": "120.456", "servicio": 500, "productos": [{"id": 1, "nombre": " Fuente ", "costo": "650"}, {"nombre": "", "costo": 5}]}))
+assert c == {"uber": 120.46, "servicio": 500.0, "productos": [{"id": 1, "nombre": "Fuente", "costo": 650.0}]}, c
+for malo in ({"uber": -1}, {"uber": "abc"}):
+    try:
+        r2._costos(malo); raise SystemExit("debió rechazar")
+    except r2.ErrorNegocio:
+        pass
+print("costos ok")
